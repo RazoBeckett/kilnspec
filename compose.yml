@@ -8,7 +8,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - ./.temp/postgres:/var/lib/postgresql/data
+      - ./.temp/postgres:/var/lib/postgresql
     networks:
       - kiln-network
 
