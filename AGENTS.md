@@ -30,7 +30,7 @@ Always use `pnpm` as package manager
 - Commit messages: always make atomic conventional commits
 
 ## Tech Stack and libs
-- Framework: NextJS
+- Framework: NextJS 16
 - MUST REFER: React Query patterns [Reference no: 4]
 - Frontend: React 19 [Reference no: 3]
 - Backend/Database: PostgreSQL & Redis

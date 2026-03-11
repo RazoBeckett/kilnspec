@@ -1,0 +1,35 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: kiln-postgres
+    restart: unless-stopped
+    env_file:
+      - .env.local
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./.temp/postgres:/var/lib/postgresql/data
+    networks:
+      - kiln-network
+
+  valkey:
+    image: valkey/valkey:latest
+    container_name: kiln-valkey
+    restart: unless-stopped
+    env_file:
+      - .env.local
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./.temp/valkey:/data
+    command: >
+      valkey-server
+      --appendonly yes
+      --save 60 1
+    networks:
+      - kiln-network
+
+networks:
+  kiln-network:
+    name: kiln-network
+    driver: bridge
