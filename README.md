@@ -13,6 +13,7 @@ This project uses Drizzle ORM with the `postgres` (`postgres.js`) driver.
    - Better Auth: `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
    - Better Auth client (optional): `NEXT_PUBLIC_BETTER_AUTH_URL`
    - Valkey (optional): `VALKEY_URL` or `VALKEY_HOST`, `VALKEY_PORT`, `VALKEY_PASSWORD`
+   - Google OAuth: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`
 3. Generate and apply schema:
 
 ```bash
@@ -32,6 +33,7 @@ This project configures Better Auth with:
 
 - Drizzle adapter against PostgreSQL
 - Email/password auth enabled
+- Google OAuth enabled when Google credentials are set
 - Valkey/Redis secondary storage for sessions
 - Next.js App Router handler at `/api/auth/[...all]`
 
@@ -42,6 +44,16 @@ Key files:
 - `src/lib/auth-client.ts`
 - `src/app/api/auth/[...all]/route.ts`
 - `src/db/auth-schema.ts`
+
+### Google OAuth setup
+
+- Add these Google Cloud Console redirect URIs to your OAuth client:
+  - `http://localhost:3000/api/auth/callback/google`
+  - `https://your-domain.com/api/auth/callback/google`
+- Set these environment variables:
+  - `GOOGLE_CLIENT_ID`
+  - `GOOGLE_CLIENT_SECRET`
+  - `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (used to show the Google button in the auth UI)
 
 ### Runtime Notes
 
