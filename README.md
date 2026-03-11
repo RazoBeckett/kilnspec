@@ -1,5 +1,33 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Database Setup (Drizzle ORM + PostgreSQL)
+
+This project uses Drizzle ORM with the `postgres` (`postgres.js`) driver.
+
+1. Ensure PostgreSQL is running on `127.0.0.1:5432`.
+2. Set either `DATABASE_URL` or these variables in `.env.local`:
+   - `POSTGRES_USER`
+   - `POSTGRES_PASSWORD`
+   - `POSTGRES_DB`
+   - Optional: `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_SSLMODE`, `POSTGRES_MAX_CONNECTIONS`
+3. Generate and apply schema:
+
+```bash
+pnpm db:generate
+pnpm db:migrate
+```
+
+4. Verify DB connectivity:
+
+```bash
+pnpm db:check
+```
+
+### Runtime Notes
+
+- The current DB driver is Node runtime oriented (`drizzle-orm/postgres-js`), which is ideal for local dev and standard Vercel Node deployments.
+- For Cloudflare Workers edge runtime, use Hyperdrive (or another edge-compatible serverless Postgres driver) and a compatible connection string.
+
 ## Getting Started
 
 First, run the development server:
