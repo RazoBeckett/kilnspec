@@ -1,22 +1,24 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Mono, Syne } from "next/font/google";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
 import { Providers } from "@/providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const display = Syne({
   subsets: ["latin"],
+  variable: "--font-display",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
+  variable: "--font-ibm-mono",
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
   title: "KilnSpec",
-  description: "Better Auth demo with Drizzle and Valkey",
+  description:
+    "AI-assisted product blueprints with a three-panel workspace and live PRD output.",
 };
 
 export default function RootLayout({
@@ -26,11 +28,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+      <body className={`${display.variable} ${mono.variable}`}>
         <Providers>
-          <div className="min-h-screen bg-zinc-50">
+          <div className="min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
             <NavBar />
             {children}
           </div>
