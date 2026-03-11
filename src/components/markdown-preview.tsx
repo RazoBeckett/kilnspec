@@ -16,7 +16,7 @@ export function MarkdownPreview({ content }: MarkdownPreviewProps) {
 
     elements.push(
       <ul
-        className="space-y-2 pl-5 text-sm text-[color:var(--foreground)]"
+        className="space-y-2 pl-5 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-primary)]"
         key={`list-${elements.length}`}
       >
         {listItems.map((item) => (
@@ -39,7 +39,7 @@ export function MarkdownPreview({ content }: MarkdownPreviewProps) {
       flushList();
       elements.push(
         <h1
-          className="font-[family-name:var(--font-display)] text-3xl leading-tight text-[color:var(--foreground)]"
+          className="font-[family-name:var(--font-barlow)] text-[1.5rem] font-bold uppercase leading-tight tracking-[0.04em] text-[var(--text-primary)]"
           key={`h1-${line}`}
         >
           {line.slice(2)}
@@ -52,11 +52,24 @@ export function MarkdownPreview({ content }: MarkdownPreviewProps) {
       flushList();
       elements.push(
         <h2
-          className="pt-6 font-[family-name:var(--font-display)] text-xl leading-tight text-[color:var(--foreground)]"
+          className="pt-6 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase leading-tight tracking-[0.04em] text-[var(--text-primary)]"
           key={`h2-${line}`}
         >
           {line.slice(3)}
         </h2>,
+      );
+      continue;
+    }
+
+    if (line.startsWith("### ")) {
+      flushList();
+      elements.push(
+        <h3
+          className="pt-4 font-[family-name:var(--font-barlow)] text-[1rem] font-bold uppercase leading-tight tracking-[0.04em] text-[var(--text-primary)]"
+          key={`h3-${line}`}
+        >
+          {line.slice(4)}
+        </h3>,
       );
       continue;
     }
@@ -66,10 +79,28 @@ export function MarkdownPreview({ content }: MarkdownPreviewProps) {
       continue;
     }
 
+    if (line.startsWith("```")) {
+      flushList();
+      continue;
+    }
+
+    if (line.trim().startsWith("`") && line.trim().endsWith("`")) {
+      flushList();
+      elements.push(
+        <code
+          className="block bg-[var(--bg-code)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-code)]"
+          key={`code-${line}`}
+        >
+          {line.trim().slice(1, -1)}
+        </code>,
+      );
+      continue;
+    }
+
     flushList();
     elements.push(
       <p
-        className="text-sm leading-7 text-[color:var(--foreground)]/85"
+        className="font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-primary)]"
         key={`p-${line}`}
       >
         {line}
@@ -79,5 +110,5 @@ export function MarkdownPreview({ content }: MarkdownPreviewProps) {
 
   flushList();
 
-  return <div className="space-y-3">{elements}</div>;
+  return <div className="space-y-3 section-reveal">{elements}</div>;
 }

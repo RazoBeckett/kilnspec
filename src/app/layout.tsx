@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Syne } from "next/font/google";
+import { Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
 import { Providers } from "@/providers";
 
-const display = Syne({
+const barlow = Barlow_Condensed({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-barlow",
+  weight: ["700", "900"],
 });
 
 const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   variable: "--font-ibm-mono",
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "700"],
 });
 
 export const metadata: Metadata = {
@@ -28,9 +29,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${display.variable} ${mono.variable}`}>
+      <body className={`${barlow.variable} ${mono.variable}`}>
         <Providers>
-          <div className="min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
+          <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
             <NavBar />
             {children}
           </div>

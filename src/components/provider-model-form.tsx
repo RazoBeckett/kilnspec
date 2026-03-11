@@ -37,11 +37,11 @@ export function ProviderModelForm({
     <form action={action} className="space-y-6">
       {titleEnabled ? (
         <label className="grid gap-2">
-          <span className="text-xs uppercase tracking-[0.28em] text-[color:var(--muted-foreground)]">
+          <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
             Working title
           </span>
           <input
-            className="rounded-2xl border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm text-[color:var(--foreground)] outline-none transition focus:border-[color:var(--accent)]"
+            className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
             name="title"
             placeholder="Realtime product spec copilot"
             type="text"
@@ -51,11 +51,11 @@ export function ProviderModelForm({
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="grid gap-2">
-          <span className="text-xs uppercase tracking-[0.28em] text-[color:var(--muted-foreground)]">
+          <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
             Provider
           </span>
           <select
-            className="rounded-2xl border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm text-[color:var(--foreground)] outline-none transition focus:border-[color:var(--accent)]"
+            className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
             name="provider"
             onChange={(event) => {
               const nextProvider = event.target.value as ProviderId;
@@ -73,11 +73,11 @@ export function ProviderModelForm({
         </label>
 
         <label className="grid gap-2">
-          <span className="text-xs uppercase tracking-[0.28em] text-[color:var(--muted-foreground)]">
+          <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
             Model
           </span>
           <select
-            className="rounded-2xl border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] px-4 py-3 text-sm text-[color:var(--foreground)] outline-none transition focus:border-[color:var(--accent)]"
+            className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
             name="model"
             onChange={(event) => {
               setModel(event.target.value);
@@ -93,12 +93,12 @@ export function ProviderModelForm({
         </label>
       </div>
 
-      <p className="rounded-2xl border border-dashed border-[color:var(--border)] px-4 py-3 text-sm text-[color:var(--muted-foreground)]">
+      <p className="border-2 border-dashed border-[var(--border-subtle)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
         {note}
       </p>
 
       <button
-        className="inline-flex items-center rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[color:var(--accent-foreground)] transition hover:brightness-110"
+        className="border-2 border-[var(--accent)] bg-[var(--accent)] px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
         type="submit"
       >
         {submitLabel}

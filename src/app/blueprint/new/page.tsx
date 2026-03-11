@@ -22,24 +22,24 @@ export default async function NewBlueprintPage() {
       : getDefaultModel(provider);
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-8 lg:px-6">
-      <section className="rounded-[2.4rem] border border-[color:var(--border-strong)] bg-[color:var(--panel)] p-6 shadow-[0_24px_80px_rgba(5,8,18,0.12)] lg:p-8">
-        <p className="text-xs uppercase tracking-[0.28em] text-[color:var(--muted-foreground)]">
+    <main className="mx-auto w-full max-w-5xl px-12 py-12">
+      <section className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-8">
+        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
           New blueprint
         </p>
-        <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="font-[family-name:var(--font-display)] text-4xl text-[color:var(--foreground)]">
+            <h1 className="font-[family-name:var(--font-barlow)] text-[2.25rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
               Lock the model before the session starts
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-[color:var(--muted-foreground)]">
+            <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
               The selected provider and model stay fixed for the blueprint so
               the conversation, agent outputs, and generated PRD stay internally
               consistent.
             </p>
           </div>
           <Link
-            className="rounded-full border border-[color:var(--border-strong)] px-4 py-3 text-sm font-semibold text-[color:var(--foreground)] transition hover:border-[color:var(--accent)]"
+            className="border-2 border-[var(--border-strong)] bg-transparent px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
             href="/dashboard"
           >
             Back to dashboard
@@ -47,7 +47,7 @@ export default async function NewBlueprintPage() {
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="rounded-[2rem] border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] p-6">
+          <div className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-6">
             <ProviderModelForm
               action={createBlueprintAction}
               initialModel={model}
@@ -58,19 +58,20 @@ export default async function NewBlueprintPage() {
             />
           </div>
 
-          <div className="rounded-[2rem] border border-dashed border-[color:var(--border)] bg-[color:var(--panel-strong)] p-6">
-            <p className="text-xs uppercase tracking-[0.28em] text-[color:var(--muted-foreground)]">
+          <div className="border-2 border-dashed border-[var(--border-subtle)] p-6">
+            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
               Build order
             </p>
-            <div className="mt-4 grid gap-3 text-sm leading-7 text-[color:var(--muted-foreground)]">
+            <div className="mt-6 space-y-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
               <p>1. Persist the blueprint shell and greet the user in chat.</p>
               <p>
                 2. Capture the raw idea, then walk through the four specialist
                 passes.
               </p>
               <p>
-                3. Stream PRD generation into the document pane and save
-                `PRD.md` into the file list.
+                3. Stream PRD generation into the document pane and save{" "}
+                <code className="text-[var(--text-primary)]">PRD.md</code> into
+                the file list.
               </p>
             </div>
           </div>

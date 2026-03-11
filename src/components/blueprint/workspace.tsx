@@ -82,36 +82,21 @@ function deriveAgentStatuses(
   );
 }
 
-function agentTone(status: AgentStatus) {
-  if (status === "Running") {
-    return "border-sky-400/40 bg-sky-500/10 text-sky-100";
+function getStatusColor(status: AgentStatus): string {
+  switch (status) {
+    case "Running":
+      return "var(--status-running)";
+    case "Complete":
+      return "var(--status-complete)";
+    case "Needs Input":
+      return "var(--status-needs-input)";
+    default:
+      return "var(--status-idle)";
   }
-
-  if (status === "Complete") {
-    return "border-emerald-400/40 bg-emerald-500/10 text-emerald-100";
-  }
-
-  if (status === "Needs Input") {
-    return "border-amber-400/40 bg-amber-500/10 text-amber-100";
-  }
-
-  return "border-white/10 bg-white/5 text-white/60";
 }
 
 function statusBadge(status: AgentStatus) {
   return status.toLowerCase().replace(/\s+/g, " ");
-}
-
-function messageBubbleTone(role: WorkspaceMessage["role"]) {
-  if (role === "user") {
-    return "ml-auto max-w-[85%] rounded-[1.5rem] rounded-br-md bg-[color:var(--accent)] text-[color:var(--accent-foreground)]";
-  }
-
-  if (role === "agent_output") {
-    return "max-w-[92%] rounded-[1.4rem] border border-white/10 bg-white/5 text-white/80";
-  }
-
-  return "max-w-[92%] rounded-[1.5rem] rounded-bl-md border border-white/10 bg-white/8 text-white";
 }
 
 function formatRoleLabel(
@@ -147,10 +132,12 @@ function UiSpecRenderer({
   if (spec.type === "ChoiceCard") {
     return (
       <div className="mt-4 grid gap-3">
-        <p className="text-sm text-white/70">{spec.props.question}</p>
+        <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
+          {spec.props.question}
+        </p>
         {spec.props.options.map((option) => (
           <button
-            className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left transition hover:border-[color:var(--accent)] hover:bg-white/8 disabled:cursor-not-allowed disabled:opacity-60"
+            className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-4 py-3 text-left transition hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             key={option.value}
             onClick={() => {
@@ -159,12 +146,16 @@ function UiSpecRenderer({
             type="button"
           >
             <div className="flex items-center justify-between gap-4">
-              <span className="font-semibold text-white">{option.label}</span>
-              <span className="rounded-full border border-white/10 px-2 py-1 text-[10px] uppercase tracking-[0.22em] text-white/50">
+              <span className="font-[family-name:var(--font-ibm-mono)] font-medium text-[var(--text-primary)]">
+                {option.label}
+              </span>
+              <span className="font-[family-name:var(--font-ibm-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
                 select
               </span>
             </div>
-            <p className="mt-2 text-sm text-white/65">{option.description}</p>
+            <p className="mt-2 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
+              {option.description}
+            </p>
           </button>
         ))}
       </div>
@@ -180,14 +171,16 @@ function UiSpecRenderer({
           onForm(formState);
         }}
       >
-        <p className="text-sm text-white/70">{spec.props.question}</p>
+        <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
+          {spec.props.question}
+        </p>
         {spec.props.fields.map((field) => (
           <label className="grid gap-2" key={field.id}>
-            <span className="text-xs uppercase tracking-[0.22em] text-white/45">
+            <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
               {field.label}
             </span>
             <input
-              className="rounded-2xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none transition focus:border-[color:var(--accent)]"
+              className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
               maxLength={field.length}
               onChange={(event) => {
                 setFormState((currentState) => ({
@@ -203,7 +196,7 @@ function UiSpecRenderer({
           </label>
         ))}
         <button
-          className="mt-2 inline-flex w-fit items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+          className="mt-2 w-fit border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] px-6 py-2 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-60"
           disabled={disabled}
           type="submit"
         >
@@ -215,11 +208,13 @@ function UiSpecRenderer({
 
   if (spec.type === "ConfirmCard") {
     return (
-      <div className="mt-4 grid gap-3">
-        <p className="text-sm text-white/70">{spec.props.message}</p>
-        <div className="flex flex-wrap gap-3">
+      <div className="mt-4 border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] p-4">
+        <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-inverted)]">
+          {spec.props.message}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
           <button
-            className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            className="border-2 border-[var(--accent)] bg-[var(--accent)] px-4 py-2 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             onClick={() => {
               onConfirm(true, spec);
@@ -229,7 +224,7 @@ function UiSpecRenderer({
             {spec.props.confirmLabel}
           </button>
           <button
-            className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/30 disabled:cursor-not-allowed disabled:opacity-60"
+            className="border-2 border-[var(--border-subtle)] bg-transparent px-4 py-2 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             onClick={() => {
               onConfirm(false, spec);
@@ -245,15 +240,24 @@ function UiSpecRenderer({
 
   if (spec.type === "SummaryCard") {
     return (
-      <div className="mt-4 rounded-[1.4rem] border border-white/10 bg-black/20 p-4">
-        <p className="font-semibold text-white">{spec.props.title}</p>
-        <div className="mt-3 grid gap-3">
-          {spec.props.sections.map((section) => (
+      <div className="mt-4 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4">
+        <p className="font-[family-name:var(--font-barlow)] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+          {spec.props.title}
+        </p>
+        <div className="mt-4 grid gap-4">
+          {spec.props.sections.map((section, index) => (
             <div key={section.label}>
-              <p className="text-xs uppercase tracking-[0.22em] text-white/40">
-                {section.label}
-              </p>
-              <p className="mt-1 text-sm text-white/75">{section.value}</p>
+              {index > 0 && (
+                <hr className="mb-4 border-t border-[var(--border-strong)]" />
+              )}
+              <div className="flex justify-between gap-4">
+                <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  {section.label}
+                </p>
+                <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)]">
+                  {section.value}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -262,9 +266,13 @@ function UiSpecRenderer({
   }
 
   return (
-    <div className="mt-4 rounded-[1.4rem] border border-white/10 bg-black/20 p-4">
-      <p className="font-semibold text-white">{spec.props.agentName}</p>
-      <p className="mt-2 text-sm text-white/70">{spec.props.message}</p>
+    <div className="mt-4 border-2 border-[var(--border-strong)] border-l-4 border-l-[var(--accent)] bg-[var(--bg-agent-output)] p-4">
+      <p className="font-[family-name:var(--font-barlow)] text-xs font-bold uppercase tracking-[0.04em] text-[var(--text-muted)]">
+        {spec.props.agentName}
+      </p>
+      <p className="mt-2 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)]">
+        {spec.props.message}
+      </p>
     </div>
   );
 }
@@ -375,29 +383,74 @@ export function BlueprintWorkspace({
 
       router.refresh();
     } catch {
-      setErrorMessage("Document generation failed. Retry when you’re ready.");
+      setErrorMessage("Document generation failed. Retry when you're ready.");
     } finally {
       setIsGenerating(false);
     }
   }, [blueprint.id, router]);
 
   return (
-    <div className="grid gap-4 px-4 pb-6 pt-4 lg:grid-cols-[240px_minmax(0,1fr)_360px] lg:px-6">
-      <aside className="order-2 rounded-[2rem] border border-white/10 bg-[color:var(--workspace-panel)] p-3 shadow-[0_24px_80px_rgba(0,0,0,0.35)] lg:order-1">
-        <div className="grid gap-3">
+    <div className="grid gap-0 px-6 pb-6 pt-4 lg:grid-cols-[240px_minmax(0,1fr)_360px]">
+      {/* Left Panel - Agent Status */}
+      <aside className="order-2 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4 lg:order-1 lg:border-r-0">
+        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          Agents
+        </p>
+
+        <div className="mt-4 grid gap-2">
           {AGENTS.map((agent) => (
             <div
-              className={`rounded-[1.35rem] border px-4 py-3 ${agentTone(statuses[agent.index])}`}
+              className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-3"
               key={agent.index}
+              style={
+                statuses[agent.index] === "Running"
+                  ? {
+                      backgroundColor: "var(--bg-inverted)",
+                      borderColor: "var(--accent)",
+                    }
+                  : {}
+              }
             >
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-white">
-                    {agent.name}
-                  </p>
-                  <p className="mt-1 text-xs text-white/55">{agent.label}</p>
-                </div>
-                <span className="rounded-full border border-current/20 px-2 py-1 text-[10px] uppercase tracking-[0.24em]">
+              <div className="flex items-center gap-3">
+                <span
+                  className={`inline-block h-2 w-2 ${statuses[agent.index] === "Running" ? "status-pulse" : ""}`}
+                  style={{
+                    backgroundColor: getStatusColor(statuses[agent.index]),
+                  }}
+                />
+                <span
+                  className="font-[family-name:var(--font-barlow)] text-[13px] font-bold uppercase tracking-[0.04em]"
+                  style={{
+                    color:
+                      statuses[agent.index] === "Running"
+                        ? "var(--text-inverted)"
+                        : "var(--text-primary)",
+                  }}
+                >
+                  {agent.name}
+                </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between">
+                <span
+                  className="font-[family-name:var(--font-ibm-mono)] text-[11px]"
+                  style={{
+                    color:
+                      statuses[agent.index] === "Running"
+                        ? "var(--text-inverted)"
+                        : "var(--text-muted)",
+                  }}
+                >
+                  {agent.label}
+                </span>
+                <span
+                  className="font-[family-name:var(--font-ibm-mono)] text-[11px] uppercase tracking-[0.04em]"
+                  style={{
+                    color:
+                      statuses[agent.index] === "Running"
+                        ? "var(--text-inverted)"
+                        : "var(--text-muted)",
+                  }}
+                >
                   {statusBadge(statuses[agent.index])}
                 </span>
               </div>
@@ -405,22 +458,24 @@ export function BlueprintWorkspace({
           ))}
         </div>
 
-        <div className="mt-4 rounded-[1.8rem] border border-white/10 bg-black/20 p-4">
+        <div className="mt-6 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs uppercase tracking-[0.28em] text-white/40">
+            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
               Session files
             </p>
-            <span className="text-xs text-white/40">{documents.length}</span>
+            <span className="font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
+              {documents.length}
+            </span>
           </div>
-          <div className="mt-4 grid gap-2">
+          <div className="mt-3 grid gap-2">
             {documents.length === 0 ? (
-              <p className="rounded-2xl border border-dashed border-white/10 px-3 py-4 text-sm text-white/45">
+              <p className="border-2 border-dashed border-[var(--border-subtle)] px-3 py-3 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
                 Files appear here as the blueprint is generated.
               </p>
             ) : (
               documents.map((document) => (
                 <Link
-                  className="rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-white transition hover:border-[color:var(--accent)]"
+                  className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] transition hover:border-[var(--accent)]"
                   href={`/blueprint/${blueprint.id}/export`}
                   key={document.id}
                 >
@@ -432,22 +487,23 @@ export function BlueprintWorkspace({
         </div>
       </aside>
 
-      <section className="order-1 flex min-h-[72vh] flex-col rounded-[2rem] border border-white/10 bg-[color:var(--workspace-panel)] shadow-[0_24px_80px_rgba(0,0,0,0.35)] lg:order-2">
-        <div className="border-b border-white/8 px-5 py-4">
+      {/* Center Panel - Chat */}
+      <section className="order-1 flex min-h-[72vh] flex-col border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] lg:order-2">
+        <div className="border-b-2 border-[var(--border-strong)] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-[0.28em] text-white/40">
+              <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
                 Blueprint session
               </p>
-              <h1 className="mt-2 font-[family-name:var(--font-display)] text-2xl text-white">
+              <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
                 {blueprint.title ?? "Untitled Blueprint"}
               </h1>
             </div>
             <div className="flex flex-wrap gap-2">
-              <span className="rounded-full border border-white/10 px-3 py-1 text-xs uppercase tracking-[0.22em] text-white/60">
+              <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.04em] text-[var(--text-muted)]">
                 {blueprint.modelProvider}
               </span>
-              <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/60">
+              <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
                 {blueprint.modelName}
               </span>
             </div>
@@ -458,66 +514,62 @@ export function BlueprintWorkspace({
           <ConversationContent>
             {optimisticMessages.map((message) => (
               <ChatMessageCard
-                className={messageBubbleTone(message.role)}
                 key={message.id}
+                role={message.role}
+                agentIndex={message.agentIndex}
               >
-                <div className="px-4 py-4">
-                  <p className="text-[10px] uppercase tracking-[0.28em] text-current/60">
-                    {formatRoleLabel(message.role, message.agentIndex)}
-                  </p>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-7">
-                    {message.content}
-                  </p>
-                  {message.uiSpec ? (
-                    <UiSpecRenderer
-                      disabled={isPending || isGenerating}
-                      onChoice={(value) => {
-                        const nextAgent = message.agentIndex
+                <p className="font-[family-name:var(--font-ibm-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  {formatRoleLabel(message.role, message.agentIndex)}
+                </p>
+                <p className="mt-2 whitespace-pre-wrap font-[family-name:var(--font-ibm-mono)] text-sm leading-7">
+                  {message.content}
+                </p>
+                {message.uiSpec ? (
+                  <UiSpecRenderer
+                    disabled={isPending || isGenerating}
+                    onChoice={(value) => {
+                      const nextAgent = message.agentIndex
+                        ? message.agentIndex + 1
+                        : null;
+                      void sendMessage(
+                        serializeChoiceResponse(value),
+                        nextAgent,
+                      );
+                    }}
+                    onConfirm={(value, spec) => {
+                      const serialized = serializeConfirmResponse(value, spec);
+                      const shouldGenerate =
+                        value &&
+                        spec.props.confirmLabel
+                          .toLowerCase()
+                          .includes("generate prd");
+                      const nextAgent = shouldGenerate
+                        ? null
+                        : message.agentIndex
                           ? message.agentIndex + 1
                           : null;
-                        void sendMessage(
-                          serializeChoiceResponse(value),
-                          nextAgent,
-                        );
-                      }}
-                      onConfirm={(value, spec) => {
-                        const serialized = serializeConfirmResponse(
-                          value,
-                          spec,
-                        );
-                        const shouldGenerate =
-                          value &&
-                          spec.props.confirmLabel
-                            .toLowerCase()
-                            .includes("generate prd");
-                        const nextAgent = shouldGenerate
-                          ? null
-                          : message.agentIndex
-                            ? message.agentIndex + 1
-                            : null;
 
-                        if (shouldGenerate) {
-                          void sendMessage(serialized, null).then(() =>
-                            generateDocument(),
-                          );
-                          return;
-                        }
-
-                        void sendMessage(serialized, nextAgent);
-                      }}
-                      onForm={(values) => {
-                        const nextAgent = message.agentIndex
-                          ? message.agentIndex + 1
-                          : null;
-                        void sendMessage(
-                          serializeFormResponse(values),
-                          nextAgent,
+                      if (shouldGenerate) {
+                        void sendMessage(serialized, null).then(() =>
+                          generateDocument(),
                         );
-                      }}
-                      spec={message.uiSpec}
-                    />
-                  ) : null}
-                </div>
+                        return;
+                      }
+
+                      void sendMessage(serialized, nextAgent);
+                    }}
+                    onForm={(values) => {
+                      const nextAgent = message.agentIndex
+                        ? message.agentIndex + 1
+                        : null;
+                      void sendMessage(
+                        serializeFormResponse(values),
+                        nextAgent,
+                      );
+                    }}
+                    spec={message.uiSpec}
+                  />
+                ) : null}
               </ChatMessageCard>
             ))}
           </ConversationContent>
@@ -544,7 +596,7 @@ export function BlueprintWorkspace({
               }}
             >
               <textarea
-                className="min-h-[76px] flex-1 resize-none rounded-[1.5rem] border border-white/10 bg-black/25 px-4 py-4 text-sm text-white outline-none transition focus:border-[color:var(--accent)]"
+                className="min-h-[76px] flex-1 resize-none border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-4 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
                 onChange={(event) => {
                   setDraft(event.target.value);
                 }}
@@ -552,7 +604,7 @@ export function BlueprintWorkspace({
                 value={draft}
               />
               <button
-                className="rounded-[1.5rem] bg-[color:var(--accent)] px-5 py-4 text-sm font-semibold text-[color:var(--accent-foreground)] transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                className="border-2 border-[var(--accent)] bg-[var(--accent)] px-5 py-4 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={isPending || isGenerating || !draft.trim()}
                 type="submit"
               >
@@ -560,7 +612,7 @@ export function BlueprintWorkspace({
               </button>
             </form>
             {errorMessage ? (
-              <p className="mt-3 text-sm text-[color:var(--danger)]">
+              <p className="mt-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--accent)]">
                 {errorMessage}
               </p>
             ) : null}
@@ -568,13 +620,14 @@ export function BlueprintWorkspace({
         </Conversation>
       </section>
 
-      <aside className="order-3 rounded-[2rem] border border-white/10 bg-[color:var(--workspace-panel)] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.35)]">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/8 pb-4">
+      {/* Right Panel - Document Preview */}
+      <aside className="order-3 border-2 border-[var(--border-strong)] bg-[var(--bg-document)] p-6 lg:border-l-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)] pb-4">
           <div>
-            <p className="text-xs uppercase tracking-[0.28em] text-white/40">
+            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
               Live document
             </p>
-            <h2 className="mt-2 font-[family-name:var(--font-display)] text-xl text-white">
+            <h2 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
               PRD.md
             </h2>
           </div>
@@ -582,13 +635,13 @@ export function BlueprintWorkspace({
             {documents[0] ? (
               <>
                 <a
-                  className="rounded-full border border-white/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/70 transition hover:border-white/30"
+                  className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
                   href={`/api/blueprints/${blueprint.id}/document`}
                 >
                   Markdown
                 </a>
                 <Link
-                  className="rounded-full border border-white/10 px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/70 transition hover:border-white/30"
+                  className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
                   href={`/blueprint/${blueprint.id}/export`}
                 >
                   Export
@@ -596,7 +649,11 @@ export function BlueprintWorkspace({
               </>
             ) : null}
             <button
-              className="rounded-full bg-white px-3 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-black transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+              className={`border-2 px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                documents[0]
+                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
+                  : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+              }`}
               disabled={!canGenerate || isGenerating}
               onClick={() => {
                 void generateDocument();
@@ -608,17 +665,17 @@ export function BlueprintWorkspace({
           </div>
         </div>
 
-        <div className="mt-4 max-h-[68vh] overflow-y-auto rounded-[1.6rem] border border-white/10 bg-black/20 p-5">
+        <div className="mt-6 max-h-[68vh] overflow-y-auto">
           {streamedDocument ? (
             <MarkdownPreview content={streamedDocument} />
           ) : (
             <div className="grid min-h-[46vh] place-items-center text-center">
               <div className="max-w-xs">
-                <p className="font-[family-name:var(--font-display)] text-xl text-white">
+                <p className="font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
                   The document panel stays live while the blueprint is being
                   written.
                 </p>
-                <p className="mt-3 text-sm leading-7 text-white/60">
+                <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
                   Finish the four specialist passes in the center panel, then
                   stream PRD generation here.
                 </p>

@@ -8,80 +8,95 @@ export default async function Home() {
   });
 
   return (
-    <main className="mx-auto w-full max-w-7xl px-4 py-8 lg:px-6">
-      <section className="overflow-hidden rounded-[2.6rem] border border-[color:var(--border-strong)] bg-[color:var(--panel)] p-6 shadow-[0_24px_80px_rgba(5,8,18,0.12)] lg:p-8">
-        <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <p className="text-xs uppercase tracking-[0.32em] text-[color:var(--muted-foreground)]">
-              Structured product discovery
-            </p>
-            <h1 className="mt-4 max-w-4xl font-[family-name:var(--font-display)] text-5xl leading-[0.95] text-[color:var(--foreground)] lg:text-7xl">
-              Turn a raw idea into a blueprint you can build from immediately.
-            </h1>
-            <p className="mt-6 max-w-2xl text-base leading-8 text-[color:var(--muted-foreground)]">
-              KilnSpec runs each concept through feasibility, architecture,
-              risk, and execution passes, then writes the PRD live while the
-              conversation is still fresh.
-            </p>
+    <main className="mx-auto w-full max-w-[1440px] px-12 py-16">
+      {/* Hero Section - Inverted */}
+      <section className="border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] px-12 py-16">
+        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          Structured product discovery
+        </p>
+        <h1 className="mt-6 max-w-4xl font-[family-name:var(--font-barlow)] text-[clamp(4rem,8vw,7rem)] font-black uppercase leading-[0.9] tracking-[0.08em] text-[var(--text-inverted)]">
+          Turn a raw idea into a blueprint you can build from immediately
+        </h1>
+        <p className="mt-8 max-w-xl font-[family-name:var(--font-ibm-mono)] text-base leading-8 text-[var(--text-muted)]">
+          KilnSpec runs each concept through feasibility, architecture, risk,
+          and execution passes, then writes the PRD live while the conversation
+          is still fresh.
+        </p>
 
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                className="rounded-full bg-[color:var(--accent)] px-5 py-3 text-sm font-semibold text-[color:var(--accent-foreground)] transition hover:brightness-110"
-                href={session?.user ? "/blueprint/new" : "/auth/sign-up"}
-              >
-                {session?.user ? "Start a blueprint" : "Create account"}
-              </Link>
-              <Link
-                className="rounded-full border border-[color:var(--border-strong)] px-5 py-3 text-sm font-semibold text-[color:var(--foreground)] transition hover:border-[color:var(--accent)]"
-                href={session?.user ? "/dashboard" : "/auth/sign-in"}
-              >
-                {session?.user ? "Open dashboard" : "Sign in"}
-              </Link>
-            </div>
-          </div>
-
-          <div className="rounded-[2rem] border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] p-5">
-            <div className="grid gap-3">
-              {[
-                "Feasibility Analyst",
-                "Architecture Planner",
-                "Risk Analyst",
-                "Execution Planner",
-              ].map((agent, index) => (
-                <div
-                  className="rounded-[1.4rem] border border-[color:var(--border-strong)] bg-[color:var(--surface-soft)] px-4 py-4"
-                  key={agent}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-[color:var(--foreground)]">
-                        {agent}
-                      </p>
-                      <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">
-                        {index === 0
-                          ? "Checks buildability and blockers"
-                          : index === 1
-                            ? "Maps stack, modules, and data"
-                            : index === 2
-                              ? "Flags cost and scope risk"
-                              : "Breaks the work into phases"}
-                      </p>
-                    </div>
-                    <span className="rounded-full border border-[color:var(--border)] px-2 py-1 text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-foreground)]">
-                      Ready
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-4 rounded-[1.6rem] border border-dashed border-[color:var(--border)] px-4 py-5 text-sm text-[color:var(--muted-foreground)]">
-              The workspace follows the exact three-panel flow from the PRD:
-              live agent rail, chat orchestration in the middle, and a document
-              preview that writes into `PRD.md` on the right.
-            </div>
-          </div>
+        <div className="mt-12 flex flex-wrap gap-4">
+          <Link
+            className="border-2 border-[var(--accent)] bg-[var(--accent)] px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
+            href={session?.user ? "/blueprint/new" : "/auth/sign-up"}
+          >
+            {session?.user ? "Start a blueprint" : "Create account"}
+          </Link>
+          <Link
+            className="border-2 border-[var(--text-inverted)] bg-transparent px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:bg-[var(--text-inverted)] hover:text-[var(--bg-inverted)]"
+            href={session?.user ? "/dashboard" : "/auth/sign-in"}
+          >
+            {session?.user ? "Open dashboard" : "Sign in"}
+          </Link>
         </div>
+      </section>
+
+      {/* Agent Overview Section - Cream */}
+      <section className="mt-0 border-2 border-t-0 border-[var(--border-strong)] bg-[var(--bg-primary)] px-12 py-12">
+        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          Specialist agents
+        </p>
+        <h2 className="mt-4 font-[family-name:var(--font-barlow)] text-[2.25rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
+          Four passes. One document.
+        </h2>
+
+        <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              name: "Feasibility Analyst",
+              description: "Checks buildability and blockers",
+            },
+            {
+              name: "Architecture Planner",
+              description: "Maps stack, modules, and data",
+            },
+            {
+              name: "Risk Analyst",
+              description: "Flags cost and scope risk",
+            },
+            {
+              name: "Execution Planner",
+              description: "Breaks the work into phases",
+            },
+          ].map((agent) => (
+            <div
+              className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-6"
+              key={agent.name}
+            >
+              <div className="flex items-center gap-3">
+                <span className="inline-block h-2 w-2 bg-[var(--status-idle)]" />
+                <span className="font-[family-name:var(--font-barlow)] text-[13px] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                  {agent.name}
+                </span>
+              </div>
+              <p className="mt-3 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
+                {agent.description}
+              </p>
+              <span className="mt-4 inline-block font-[family-name:var(--font-ibm-mono)] text-[11px] uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                Ready
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Workspace Preview Section */}
+      <section className="mt-0 border-2 border-t-0 border-[var(--border-strong)] bg-[var(--bg-primary)] px-12 py-12">
+        <p className="max-w-2xl border-l-2 border-[var(--border-strong)] pl-6 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
+          The workspace follows the exact three-panel flow from the PRD: live
+          agent rail, chat orchestration in the middle, and a document preview
+          that writes into{" "}
+          <code className="text-[var(--text-primary)]">PRD.md</code> on the
+          right.
+        </p>
       </section>
     </main>
   );

@@ -27,7 +27,7 @@ export function ConversationContent({
 }) {
   return (
     <div
-      className={`flex-1 space-y-4 overflow-y-auto px-5 py-5 ${className}`.trim()}
+      className={`flex-1 space-y-4 overflow-y-auto px-6 py-6 ${className}`.trim()}
     >
       {children}
     </div>
@@ -36,13 +36,33 @@ export function ConversationContent({
 
 export function ChatMessageCard({
   children,
-  className = "",
+  role,
+  _agentIndex,
 }: {
   children: React.ReactNode;
-  className?: string;
+  role: "user" | "assistant" | "agent_output" | string;
+  agentIndex?: number | null;
 }) {
+  if (role === "user") {
+    return (
+      <div className="message-enter ml-auto max-w-[85%] border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] px-5 py-4 text-[var(--text-inverted)]">
+        {children}
+      </div>
+    );
+  }
+
+  if (role === "agent_output") {
+    return (
+      <div className="message-enter max-w-[92%] border-2 border-[var(--border-strong)] border-l-4 border-l-[var(--accent)] bg-[var(--bg-agent-output)] px-5 py-4 text-[var(--text-primary)]">
+        {children}
+      </div>
+    );
+  }
+
   return (
-    <div className={`w-full px-1 py-1 ${className}`.trim()}>{children}</div>
+    <div className="message-enter max-w-[92%] border-l-[3px] border-[var(--border-strong)] bg-transparent pl-4 text-[var(--text-primary)]">
+      {children}
+    </div>
   );
 }
 
@@ -55,7 +75,7 @@ export function PromptComposer({
 }) {
   return (
     <div
-      className={`border-t border-white/8 bg-black/10 p-4 backdrop-blur ${className}`.trim()}
+      className={`border-t-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4 ${className}`.trim()}
     >
       {children}
     </div>
@@ -73,7 +93,7 @@ export function SuggestionChip({
 }) {
   return (
     <button
-      className="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs text-white/65 transition hover:border-[color:var(--accent)] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+      className="border-2 border-[var(--border-subtle)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)] transition hover:border-[var(--accent)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-50"
       disabled={disabled}
       onClick={onClick}
       type="button"

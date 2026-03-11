@@ -2,29 +2,65 @@
 @import "@daveyplate/better-auth-ui/css";
 
 :root {
-  --background: #f3efe7;
-  --foreground: #181511;
-  --muted-foreground: #665f57;
-  --panel: rgba(255, 249, 241, 0.88);
-  --panel-strong: rgba(255, 252, 247, 0.94);
-  --surface-soft: rgba(120, 103, 86, 0.08);
-  --workspace-panel: linear-gradient(
-    180deg,
-    rgba(9, 12, 18, 0.94),
-    rgba(16, 20, 28, 0.98)
-  );
-  --nav-background: #090d13;
-  --border: rgba(71, 58, 45, 0.12);
-  --border-strong: rgba(71, 58, 45, 0.2);
-  --accent: #ef7d34;
-  --accent-foreground: #1b130a;
-  --danger: #e85757;
+  /* Background Colors */
+  --bg-primary: #f5f1e8;
+  --bg-inverted: #111111;
+  --bg-code: #1a1a1a;
+  --bg-document: #ffffff;
+  --bg-agent-output: #f0ede3;
+
+  /* Text Colors */
+  --text-primary: #111111;
+  --text-inverted: #f5f1e8;
+  --text-muted: #777777;
+  --text-code: #e8e4db;
+
+  /* Accent Colors */
+  --accent: #c4390a;
+  --accent-hover: #a32e08;
+  --accent-warm: #e8824a;
+
+  /* Border Colors */
+  --border-strong: #111111;
+  --border-subtle: #ccc9be;
+  --border-focus: #c4390a;
+
+  /* Agent Status Colors */
+  --status-idle: #ccc9be;
+  --status-running: #c4390a;
+  --status-complete: #111111;
+  --status-needs-input: #e8824a;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Typography Scale */
+  --text-display: clamp(4rem, 8vw, 7rem);
+  --text-headline: 2.25rem;
+  --text-title: 1.25rem;
+  --text-body: 0.875rem;
+  --text-small: 0.75rem;
+  --text-micro: 0.625rem;
+
+  /* Legacy compatibility */
+  --background: var(--bg-primary);
+  --foreground: var(--text-primary);
+  --muted-foreground: var(--text-muted);
+  --danger: #c4390a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-display);
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --font-display: var(--font-barlow);
   --font-mono: var(--font-ibm-mono);
 }
 
@@ -33,23 +69,14 @@
 }
 
 html {
-  background:
-    radial-gradient(
-      circle at top left,
-      rgba(239, 125, 52, 0.18),
-      transparent 24rem
-    ),
-    radial-gradient(
-      circle at bottom right,
-      rgba(25, 75, 110, 0.12),
-      transparent 28rem
-    ), var(--background);
+  background: var(--bg-primary);
 }
 
 body {
   min-height: 100vh;
-  color: var(--foreground);
-  font-family: var(--font-ibm-mono), monospace;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-ibm-mono), "IBM Plex Mono", monospace;
 }
 
 a,
@@ -60,15 +87,65 @@ select {
   transition:
     border-color 160ms ease,
     color 160ms ease,
-    background-color 160ms ease,
-    transform 160ms ease;
+    background-color 160ms ease;
+}
+
+input,
+textarea,
+select {
+  border-radius: 0;
 }
 
 textarea::placeholder,
 input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted);
 }
 
 ::selection {
-  background: rgba(239, 125, 52, 0.24);
+  background: rgba(196, 57, 10, 0.24);
+}
+
+/* Agent status pulse animation */
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.status-pulse {
+  animation: status-pulse 0.8s ease-in-out infinite;
+}
+
+/* Chat message entry animation */
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-enter {
+  animation: message-enter 200ms ease-out;
+}
+
+/* PRD section reveal */
+@keyframes section-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.section-reveal {
+  animation: section-reveal 150ms ease-out;
 }
