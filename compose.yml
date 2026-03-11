@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:18
+    image: postgres:18-alpine
     container_name: kiln-postgres
     restart: unless-stopped
     env_file:
@@ -13,7 +13,7 @@ services:
       - kiln-network
 
   valkey:
-    image: valkey/valkey:latest
+    image: valkey/valkey:9-alpine
     container_name: kiln-valkey
     restart: unless-stopped
     env_file:
