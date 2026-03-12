@@ -1,20 +1,17 @@
+export const OPENAI_MODELS = ["gpt-5.2", "gpt-5-mini", "gpt-5-nano"] as const;
+
 export const MODEL_CATALOG = {
-  openai: ["gpt-4o", "gpt-4o-mini"],
-  anthropic: ["claude-sonnet-4-20250514", "claude-haiku"],
-  groq: ["llama-3.3-70b-versatile", "mixtral-8x7b"],
-  google: ["gemini-2.0-flash", "gemini-1.5-pro"],
-  mistral: ["mistral-large", "mistral-small"],
+  openai: OPENAI_MODELS,
 } as const;
 
+export const DEFAULT_PROVIDER = "openai" as const;
+export const DEFAULT_MODEL = "gpt-5-mini" as const;
+
 export type ProviderId = keyof typeof MODEL_CATALOG;
-export type ModelName = (typeof MODEL_CATALOG)[ProviderId][number];
+export type ModelName = (typeof OPENAI_MODELS)[number];
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   openai: "OpenAI",
-  anthropic: "Anthropic",
-  groq: "Groq",
-  google: "Google",
-  mistral: "Mistral",
 };
 
 export const AGENTS = [
@@ -103,17 +100,29 @@ export type UiSpec =
   | SummaryCardSpec
   | AgentStatusCardSpec;
 
-export function getDefaultModel(provider: ProviderId): string {
-  return MODEL_CATALOG[provider][0];
+export function getDefaultModel(
+  _provider: ProviderId = DEFAULT_PROVIDER,
+): ModelName {
+  return DEFAULT_MODEL;
 }
 
 export function isProviderId(value: string): value is ProviderId {
-  return value in MODEL_CATALOG;
+  return value === DEFAULT_PROVIDER;
 }
 
 export function isModelForProvider(
   provider: ProviderId,
   value: string,
 ): value is ModelName {
-  return MODEL_CATALOG[provider].some((modelName) => modelName === value);
+  return provider === DEFAULT_PROVIDER
+    ? OPENAI_MODELS.some((modelName) => modelName === value)
+    : false;
+}
+
+export function normalizeOpenAIModel(
+  value: string | null | undefined,
+): ModelName {
+  return value && isModelForProvider(DEFAULT_PROVIDER, value)
+    ? value
+    : DEFAULT_MODEL;
 }
