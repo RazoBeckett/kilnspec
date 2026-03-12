@@ -2,14 +2,13 @@
 
 import * as React from "react";
 import {
+  DEFAULT_PROVIDER,
   MODEL_CATALOG,
-  PROVIDER_LABELS,
-  type ProviderId,
+  normalizeOpenAIModel,
 } from "@/lib/blueprint";
 
 interface ProviderModelFormProps {
   action: (formData: FormData) => void | Promise<void>;
-  initialProvider: ProviderId;
   initialModel: string;
   submitLabel: string;
   titleEnabled?: boolean;
@@ -18,23 +17,17 @@ interface ProviderModelFormProps {
 
 export function ProviderModelForm({
   action,
-  initialProvider,
   initialModel,
   submitLabel,
   titleEnabled = false,
   note,
 }: ProviderModelFormProps) {
-  const [provider, setProvider] = React.useState<ProviderId>(initialProvider);
-  const [model, setModel] = React.useState(initialModel);
-
-  React.useEffect(() => {
-    if (!MODEL_CATALOG[provider].includes(model as never)) {
-      setModel(MODEL_CATALOG[provider][0]);
-    }
-  }, [model, provider]);
+  const [model, setModel] = React.useState(normalizeOpenAIModel(initialModel));
 
   return (
     <form action={action} className="space-y-6">
+      <input name="provider" type="hidden" value={DEFAULT_PROVIDER} />
+
       {titleEnabled ? (
         <label className="grid gap-2">
           <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
@@ -49,42 +42,20 @@ export function ProviderModelForm({
         </label>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4">
         <label className="grid gap-2">
           <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            Provider
-          </span>
-          <select
-            className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
-            name="provider"
-            onChange={(event) => {
-              const nextProvider = event.target.value as ProviderId;
-              setProvider(nextProvider);
-              setModel(MODEL_CATALOG[nextProvider][0]);
-            }}
-            value={provider}
-          >
-            {Object.keys(MODEL_CATALOG).map((providerId) => (
-              <option key={providerId} value={providerId}>
-                {PROVIDER_LABELS[providerId as ProviderId]}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="grid gap-2">
-          <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            Model
+            OpenAI model
           </span>
           <select
             className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
             name="model"
             onChange={(event) => {
-              setModel(event.target.value);
+              setModel(normalizeOpenAIModel(event.target.value));
             }}
             value={model}
           >
-            {MODEL_CATALOG[provider].map((modelName) => (
+            {MODEL_CATALOG.openai.map((modelName) => (
               <option key={modelName} value={modelName}>
                 {modelName}
               </option>
