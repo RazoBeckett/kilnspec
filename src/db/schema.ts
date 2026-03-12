@@ -108,7 +108,7 @@ export const userPreferences = pgTable(
       .references(() => user.id, { onDelete: "cascade" })
       .unique(),
     defaultProvider: text("default_provider").notNull().default("openai"),
-    defaultModel: text("default_model").notNull().default("gpt-4o"),
+    defaultModel: text("default_model").notNull().default("gpt-5-mini"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
