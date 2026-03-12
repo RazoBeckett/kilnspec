@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
 import { blueprints, documents } from "@/db/schema";
-import { buildPrdContent, splitDocumentSections } from "@/lib/blueprint-engine";
+import { splitDocumentSections } from "@/lib/blueprint-engine";
+import {
+  buildBlueprintAiErrorMessage,
+  generateBlueprintDocument,
+} from "@/lib/openai-blueprint";
 import { getSessionFromHeaders } from "@/lib/session";
 
 class UnauthorizedError extends TaggedError("UnauthorizedError")<{
@@ -54,94 +58,110 @@ export async function POST(
   context: {
     params: Promise<{ id: string }>;
   },
-) {
+): Promise<Response> {
   const { id } = await context.params;
   const workspaceResult = await getAuthorizedWorkspace(id, _request);
 
-  return Result.match(workspaceResult, {
-    ok: (workspace) => {
-      const content = buildPrdContent(workspace.blueprint, workspace.messages);
-      const sections = splitDocumentSections(content);
-      const encoder = new TextEncoder();
+  if (Result.isError(workspaceResult)) {
+    if (UnauthorizedError.is(workspaceResult.error)) {
+      return Response.json(
+        { error: workspaceResult.error.message },
+        { status: 401 },
+      );
+    }
 
-      const stream = new ReadableStream({
-        async start(controller) {
-          let fullContent = "";
+    return Response.json(
+      {
+        error: NotFoundError.is(workspaceResult.error)
+          ? workspaceResult.error.message
+          : "Not found.",
+      },
+      { status: 404 },
+    );
+  }
 
-          for (const section of sections) {
-            const chunk = `${section}\n\n`;
-            fullContent += chunk;
-            controller.enqueue(encoder.encode(chunk));
-            await delay(140);
-          }
+  const workspace = workspaceResult.value;
+  const contentResult = await generateBlueprintDocument({
+    blueprint: workspace.blueprint,
+    messages: workspace.messages,
+    agentRuns: workspace.agentRuns,
+  });
 
-          const persistenceResult = await Result.tryPromise({
-            try: async () => {
-              if (workspace.documents[0]) {
-                await db
-                  .update(documents)
-                  .set({
-                    content: fullContent.trim(),
-                    updatedAt: new Date(),
-                  })
-                  .where(eq(documents.id, workspace.documents[0].id));
-              } else {
-                await db.insert(documents).values({
-                  blueprintId: workspace.blueprint.id,
-                  filename: "PRD.md",
-                  content: fullContent.trim(),
-                });
-              }
+  if (Result.isError(contentResult)) {
+    return Response.json(
+      { error: buildBlueprintAiErrorMessage(contentResult.error) },
+      { status: 500 },
+    );
+  }
 
-              await db
-                .update(blueprints)
-                .set({
-                  status: "completed",
-                  updatedAt: new Date(),
-                })
-                .where(
-                  and(
-                    eq(blueprints.id, workspace.blueprint.id),
-                    eq(blueprints.userId, workspace.blueprint.userId),
-                  ),
-                );
-            },
-            catch: (cause: unknown) =>
-              new PersistenceError({
-                message: "Unable to save PRD output.",
-                cause,
-              }),
-          });
+  const sections = splitDocumentSections(contentResult.value);
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let fullContent = "";
 
-          Result.match(persistenceResult, {
-            ok: () => {
-              revalidatePath(`/blueprint/${workspace.blueprint.id}`);
-              revalidatePath(`/blueprint/${workspace.blueprint.id}/export`);
-              revalidatePath("/dashboard");
-            },
-            err: () => {},
-          });
-
-          controller.close();
-        },
-      });
-
-      return new Response(stream, {
-        headers: {
-          "Content-Type": "text/plain; charset=utf-8",
-          "Cache-Control": "no-store",
-        },
-      });
-    },
-    err: (error) => {
-      if (UnauthorizedError.is(error)) {
-        return Response.json({ error: error.message }, { status: 401 });
+      for (const section of sections) {
+        const chunk = `${section}\n\n`;
+        fullContent += chunk;
+        controller.enqueue(encoder.encode(chunk));
+        await delay(140);
       }
 
-      return Response.json(
-        { error: NotFoundError.is(error) ? error.message : "Not found." },
-        { status: 404 },
-      );
+      const persistenceResult = await Result.tryPromise({
+        try: async () => {
+          if (workspace.documents[0]) {
+            await db
+              .update(documents)
+              .set({
+                content: fullContent.trim(),
+                updatedAt: new Date(),
+              })
+              .where(eq(documents.id, workspace.documents[0].id));
+          } else {
+            await db.insert(documents).values({
+              blueprintId: workspace.blueprint.id,
+              filename: "PRD.md",
+              content: fullContent.trim(),
+            });
+          }
+
+          await db
+            .update(blueprints)
+            .set({
+              status: "completed",
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(blueprints.id, workspace.blueprint.id),
+                eq(blueprints.userId, workspace.blueprint.userId),
+              ),
+            );
+        },
+        catch: (cause: unknown) =>
+          new PersistenceError({
+            message: "Unable to save PRD output.",
+            cause,
+          }),
+      });
+
+      Result.match(persistenceResult, {
+        ok: () => {
+          revalidatePath(`/blueprint/${workspace.blueprint.id}`);
+          revalidatePath(`/blueprint/${workspace.blueprint.id}/export`);
+          revalidatePath("/dashboard");
+        },
+        err: () => {},
+      });
+
+      controller.close();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
     },
   });
 }

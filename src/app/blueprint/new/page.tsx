@@ -2,24 +2,15 @@ import Link from "next/link";
 import { createBlueprintAction } from "@/app/actions/blueprint";
 import { ProviderModelForm } from "@/components/provider-model-form";
 import { getUserPreferences } from "@/db/queries";
-import {
-  getDefaultModel,
-  isModelForProvider,
-  isProviderId,
-} from "@/lib/blueprint";
+import { getDefaultModel, normalizeOpenAIModel } from "@/lib/blueprint";
 import { requireSession } from "@/lib/session";
 
 export default async function NewBlueprintPage() {
   const session = await requireSession();
   const preferences = await getUserPreferences(session.user.id);
-  const provider =
-    preferences && isProviderId(preferences.defaultProvider)
-      ? preferences.defaultProvider
-      : "openai";
-  const model =
-    preferences && isModelForProvider(provider, preferences.defaultModel)
-      ? preferences.defaultModel
-      : getDefaultModel(provider);
+  const model = preferences
+    ? normalizeOpenAIModel(preferences.defaultModel)
+    : getDefaultModel();
 
   return (
     <main className="mx-auto w-full max-w-5xl px-12 py-12">
@@ -33,8 +24,8 @@ export default async function NewBlueprintPage() {
               Lock the model before the session starts
             </h1>
             <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-              The selected provider and model stay fixed for the blueprint so
-              the conversation, agent outputs, and generated PRD stay internally
+              The selected OpenAI model stays fixed for the blueprint so the
+              conversation, agent outputs, and generated PRD stay internally
               consistent.
             </p>
           </div>
@@ -51,8 +42,7 @@ export default async function NewBlueprintPage() {
             <ProviderModelForm
               action={createBlueprintAction}
               initialModel={model}
-              initialProvider={provider}
-              note="Default preferences are applied automatically, and the model is intentionally locked once the session begins."
+              note="OpenAI is the only provider in v1. Set OPENAI_API_KEY and the selected model will power the full specialist workflow."
               submitLabel="Start blueprint session"
               titleEnabled
             />
