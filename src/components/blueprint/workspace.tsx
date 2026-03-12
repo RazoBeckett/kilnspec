@@ -390,9 +390,9 @@ export function BlueprintWorkspace({
   }, [blueprint.id, router]);
 
   return (
-    <div className="grid gap-0 px-6 pb-6 pt-4 lg:grid-cols-[240px_minmax(0,1fr)_360px]">
+    <div className="grid min-h-[calc(100vh-53px)] lg:grid-cols-[240px_minmax(0,1fr)_360px]">
       {/* Left Panel - Agent Status */}
-      <aside className="order-2 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4 lg:order-1 lg:border-r-0">
+      <aside className="order-2 border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4 lg:order-1">
         <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
           Agents
         </p>
@@ -488,8 +488,8 @@ export function BlueprintWorkspace({
       </aside>
 
       {/* Center Panel - Chat */}
-      <section className="order-1 flex min-h-[72vh] flex-col border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] lg:order-2">
-        <div className="border-b-2 border-[var(--border-strong)] px-6 py-4">
+      <section className="order-1 flex min-h-[72vh] flex-col bg-[var(--bg-primary)] lg:order-2">
+        <div className="border-b border-[var(--border-subtle)] px-6 py-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
@@ -621,8 +621,8 @@ export function BlueprintWorkspace({
       </section>
 
       {/* Right Panel - Document Preview */}
-      <aside className="order-3 border-2 border-[var(--border-strong)] bg-[var(--bg-document)] p-6 lg:border-l-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-strong)] pb-4">
+      <aside className="order-3 border-l border-[var(--border-subtle)] bg-[var(--bg-document)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
           <div>
             <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
               Live document
