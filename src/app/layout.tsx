@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, IBM_Plex_Mono } from "next/font/google";
+import { Barlow_Condensed, IBM_Plex_Mono, Geist } from "next/font/google";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
 import { Providers } from "@/providers";
+import { cn } from "@/lib/utils";
+
+const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
 const barlow = Barlow_Condensed({
   subsets: ["latin"],
@@ -28,7 +31,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={cn("font-sans", geist.variable)}>
       <body className={`${barlow.variable} ${mono.variable}`}>
         <Providers>
           <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
