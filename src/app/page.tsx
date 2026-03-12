@@ -19,8 +19,8 @@ export default async function Home() {
         </h1>
         <p className="mt-8 max-w-xl font-[family-name:var(--font-ibm-mono)] text-base leading-8 text-[var(--text-muted)]">
           KilnSpec runs each concept through feasibility, architecture, risk,
-          and execution passes, then writes the PRD live while the conversation
-          is still fresh.
+          and execution passes on OpenAI models, then writes the PRD live while
+          the conversation is still fresh.
         </p>
 
         <div className="mt-12 flex flex-wrap gap-4">

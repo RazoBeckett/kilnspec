@@ -37,7 +37,7 @@ export function ConversationContent({
 export function ChatMessageCard({
   children,
   role,
-  _agentIndex,
+  agentIndex: _agentIndex,
 }: {
   children: React.ReactNode;
   role: "user" | "assistant" | "agent_output" | string;
