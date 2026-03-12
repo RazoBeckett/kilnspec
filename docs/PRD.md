@@ -50,8 +50,7 @@ The user never clicks "run agent 2." The user just answers questions. The orches
 | Layer | Technology | Reason |
 |---|---|---|
 | Full Stack Framework | Next.js 16 | One language, one deployment, API routes + frontend |
-| AI Orchestration | OpenAI Agents SDK (TypeScript) | Real agent primitives, handoffs, sessions, tool calling |
-| Multi-Provider LLM | Vercel AI SDK | TypeScript native, streaming, supports all major providers |
+| AI Orchestration + LLM | OpenAI Agents SDK (TypeScript) | Single SDK for agent primitives, tool calling, structured outputs, and OpenAI model execution |
 | Generative UI | json-render (chat mode) | AI-generated UI components inline in chat, validated inputs |
 | Database | NeonDB (PostgreSQL) | Serverless Postgres, scales to zero, supports branching |
 | ORM | Drizzle ORM | SQL-first, lightweight, fast on serverless |
@@ -405,7 +404,7 @@ updated_at      timestamp not null default now()
 id                uuid primary key default gen_random_uuid()
 user_id           text not null references users(id)
 default_provider  text not null default 'openai'
-default_model     text not null default 'gpt-4o'
+default_model     text not null default 'gpt-5-mini'
 created_at        timestamp not null default now()
 updated_at        timestamp not null default now()
 ```
@@ -425,17 +424,15 @@ updated_at        timestamp not null default now()
 
 ---
 
-## 12. Supported LLM Providers
+## 12. Supported OpenAI Models
 
-All via Vercel AI SDK. User selects provider and model before starting a session. Selection saved to user preferences and pre-filled next time.
+KilnSpec v1 is OpenAI-only. User selects the OpenAI model before starting a session. Selection is saved to user preferences and pre-filled next time.
 
-| Provider | Example Models |
+| Model | Why it exists in the selector |
 |---|---|
-| OpenAI | gpt-4o, gpt-4o-mini |
-| Anthropic | claude-sonnet-4-20250514, claude-haiku |
-| Groq | llama-3.3-70b-versatile, mixtral-8x7b |
-| Google | gemini-2.0-flash, gemini-1.5-pro |
-| Mistral | mistral-large, mistral-small |
+| gpt-5.2 | Highest quality option for deeper blueprinting |
+| gpt-5-mini | Fast default for most sessions |
+| gpt-5-nano | Lowest-cost option for lightweight iteration |
 
 Model is locked on session start and cannot be changed mid-session.
 
