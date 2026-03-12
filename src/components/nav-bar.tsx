@@ -1,40 +1,31 @@
 "use client";
 
-import { SignedIn, SignedOut, UserButton } from "@daveyplate/better-auth-ui";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { SignedIn, SignedOut } from "@/components/auth-provider";
+import { UserMenu } from "@/components/user-menu";
 
 export function NavBar() {
+  const pathname = usePathname();
+  const isLanding = pathname === "/";
+
   return (
     <header className="sticky top-0 z-50 border-b-2 border-[var(--border-strong)] bg-[var(--bg-primary)]">
-      <nav className="mx-auto flex h-14 w-full max-w-[1440px] items-center justify-between gap-4 px-12">
-        <div className="flex items-center gap-6">
-          <Link
-            className="font-[family-name:var(--font-barlow)] text-lg font-black uppercase tracking-[0.04em] text-[var(--text-primary)]"
-            href="/"
-          >
+      <nav
+        className={`flex h-14 w-full items-center justify-between gap-4 px-6 ${
+          isLanding ? "mx-auto max-w-[1440px] px-12" : ""
+        }`}
+      >
+        <Link className="flex items-center gap-2" href="/">
+          <span className="font-[family-name:var(--font-barlow)] text-lg font-black uppercase tracking-[0.04em] leading-none text-[var(--text-primary)]">
             KilnSpec
-          </Link>
-          <div className="hidden items-center gap-4 md:flex">
-            <Link
-              className="font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)] underline-offset-4 transition hover:underline"
-              href="/dashboard"
-            >
+          </span>
+          {!isLanding && (
+            <span className="font-[family-name:var(--font-ibm-mono)] text-[13px] uppercase tracking-[0.06em] leading-none text-[var(--text-muted)]">
               Dashboard
-            </Link>
-            <Link
-              className="font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)] underline-offset-4 transition hover:underline"
-              href="/blueprint/new"
-            >
-              New blueprint
-            </Link>
-            <Link
-              className="font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)] underline-offset-4 transition hover:underline"
-              href="/settings"
-            >
-              Settings
-            </Link>
-          </div>
-        </div>
+            </span>
+          )}
+        </Link>
 
         <div className="flex items-center gap-3">
           <SignedOut>
@@ -53,13 +44,7 @@ export function NavBar() {
           </SignedOut>
 
           <SignedIn>
-            <Link
-              className="hidden font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)] underline-offset-4 transition hover:underline md:inline-flex"
-              href="/account/settings"
-            >
-              Account
-            </Link>
-            <UserButton />
+            <UserMenu />
           </SignedIn>
         </div>
       </nav>
