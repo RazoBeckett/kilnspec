@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Barlow_Condensed, IBM_Plex_Mono, Geist } from "next/font/google";
+import { Barlow_Condensed, Geist, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
-import { Providers } from "@/providers";
 import { cn } from "@/lib/utils";
+import { Providers } from "@/providers";
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 const barlow = Barlow_Condensed({
   subsets: ["latin"],
