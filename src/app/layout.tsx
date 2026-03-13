@@ -1,22 +1,28 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Barlow_Condensed, Geist, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { NavBar } from "@/components/nav-bar";
+import { cn } from "@/lib/utils";
 import { Providers } from "@/providers";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
+
+const barlow = Barlow_Condensed({
   subsets: ["latin"],
+  variable: "--font-barlow",
+  weight: ["700", "900"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
+  variable: "--font-ibm-mono",
+  weight: ["400", "500", "700"],
 });
 
 export const metadata: Metadata = {
   title: "KilnSpec",
-  description: "Better Auth demo with Drizzle and Valkey",
+  description:
+    "AI-assisted product blueprints with a three-panel workspace and live PRD output.",
 };
 
 export default function RootLayout({
@@ -25,12 +31,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
+    <html lang="en" className={cn("font-sans", geist.variable)}>
+      <body className={`${barlow.variable} ${mono.variable}`}>
         <Providers>
-          <div className="min-h-screen bg-zinc-50">
+          <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
             <NavBar />
             {children}
           </div>

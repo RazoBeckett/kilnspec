@@ -1,27 +1,204 @@
 @import "tailwindcss";
-@import "@daveyplate/better-auth-ui/css";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* KilnSpec Design System */
+
+  /* Background Colors */
+  --bg-primary: #f5f1e8;
+  --bg-inverted: #111111;
+  --bg-code: #1a1a1a;
+  --bg-document: #ffffff;
+  --bg-agent-output: #f0ede3;
+
+  /* Text Colors */
+  --text-primary: #111111;
+  --text-inverted: #f5f1e8;
+  --text-muted: #777777;
+  --text-code: #e8e4db;
+
+  /* Accent Colors */
+  --accent: #c4390a;
+  --accent-hover: #a32e08;
+  --accent-warm: #e8824a;
+
+  /* Border Colors */
+  --border-strong: #111111;
+  --border-subtle: #ccc9be;
+  --border-focus: #c4390a;
+
+  /* Agent Status Colors */
+  --status-idle: #ccc9be;
+  --status-running: #c4390a;
+  --status-complete: #111111;
+  --status-needs-input: #e8824a;
+
+  /* Spacing (4px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Typography Scale */
+  --text-display: clamp(4rem, 8vw, 7rem);
+  --text-headline: 2.25rem;
+  --text-title: 1.25rem;
+  --text-body: 0.875rem;
+  --text-small: 0.75rem;
+  --text-micro: 0.625rem;
+
+  /* shadcn compatibility - mapped to KilnSpec */
+  --background: var(--bg-primary);
+  --foreground: var(--text-primary);
+  --card: var(--bg-primary);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-primary);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--bg-inverted);
+  --primary-foreground: var(--text-inverted);
+  --secondary: var(--bg-primary);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-agent-output);
+  --muted-foreground: var(--text-muted);
+  --accent-foreground: var(--text-inverted);
+  --destructive: var(--accent);
+  --destructive-foreground: var(--text-inverted);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--border-focus);
+  --radius: 0;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-display: var(--font-barlow);
+  --font-mono: var(--font-ibm-mono);
+  --font-sans: var(--font-ibm-mono);
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-4xl: 0;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg-primary);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-ibm-mono), "IBM Plex Mono", monospace;
+}
+
+a,
+button,
+input,
+textarea,
+select {
+  transition:
+    border-color 160ms ease,
+    color 160ms ease,
+    background-color 160ms ease;
+}
+
+input,
+textarea,
+select {
+  border-radius: 0;
+}
+
+textarea::placeholder,
+input::placeholder {
+  color: var(--text-muted);
+}
+
+::selection {
+  background: rgba(196, 57, 10, 0.24);
+}
+
+/* Agent status pulse animation */
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.status-pulse {
+  animation: status-pulse 0.8s ease-in-out infinite;
+}
+
+/* Chat message entry animation */
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.message-enter {
+  animation: message-enter 200ms ease-out;
+}
+
+/* PRD section reveal */
+@keyframes section-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.section-reveal {
+  animation: section-reveal 150ms ease-out;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }

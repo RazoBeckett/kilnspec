@@ -1,34 +1,42 @@
 "use client";
 
-import { SignedIn, SignedOut, UserButton } from "@daveyplate/better-auth-ui";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { SignedIn, SignedOut } from "@/components/auth-provider";
+import { UserMenu } from "@/components/user-menu";
 
 export function NavBar() {
+  const pathname = usePathname();
+  const isLanding = pathname === "/";
+
   return (
-    <header className="border-b border-zinc-200 bg-white">
-      <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-3">
-        <div className="flex items-center gap-4">
-          <Link className="text-sm font-semibold text-zinc-950" href="/">
+    <header className="sticky top-0 z-50 border-b-2 border-[var(--border-strong)] bg-[var(--bg-primary)]">
+      <nav
+        className={`flex h-14 w-full items-center justify-between gap-4 px-6 ${
+          isLanding ? "mx-auto max-w-[1440px] px-12" : ""
+        }`}
+      >
+        <Link className="flex items-center gap-2" href="/">
+          <span className="font-[family-name:var(--font-barlow)] text-lg font-black uppercase tracking-[0.04em] leading-none text-[var(--text-primary)]">
             KilnSpec
-          </Link>
-          <Link
-            className="text-sm text-zinc-700 hover:text-zinc-950"
-            href="/auth/sign-in"
-          >
-            Auth
-          </Link>
-        </div>
+          </span>
+          {!isLanding && (
+            <span className="font-[family-name:var(--font-ibm-mono)] text-[13px] uppercase tracking-[0.06em] leading-none text-[var(--text-muted)]">
+              Dashboard
+            </span>
+          )}
+        </Link>
 
         <div className="flex items-center gap-3">
           <SignedOut>
             <Link
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:border-zinc-400 hover:text-zinc-950"
+              className="border-2 border-[var(--border-strong)] bg-transparent px-4 py-2 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
               href="/auth/sign-in"
             >
               Sign in
             </Link>
             <Link
-              className="rounded-md bg-zinc-950 px-3 py-1.5 text-sm text-white hover:bg-zinc-800"
+              className="border-2 border-[var(--accent)] bg-[var(--accent)] px-4 py-2 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
               href="/auth/sign-up"
             >
               Sign up
@@ -36,13 +44,7 @@ export function NavBar() {
           </SignedOut>
 
           <SignedIn>
-            <Link
-              className="text-sm text-zinc-700 hover:text-zinc-950"
-              href="/account/settings"
-            >
-              Account
-            </Link>
-            <UserButton />
+            <UserMenu />
           </SignedIn>
         </div>
       </nav>

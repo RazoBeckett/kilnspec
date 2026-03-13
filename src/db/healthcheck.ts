@@ -5,7 +5,7 @@ loadEnv({ path: ".env.local" });
 loadEnv();
 
 async function main() {
-  const [{ db, postgresClient }, { users }] = await Promise.all([
+  const [{ db, postgresClient }, { blueprints }] = await Promise.all([
     import("./index"),
     import("./schema"),
   ]);
@@ -14,13 +14,13 @@ async function main() {
     const [{ ready }] = await db.execute<{ ready: number }>(
       drizzleSql`select 1 as ready`,
     );
-    const usersCount = await db.$count(users);
+    const blueprintCount = await db.$count(blueprints);
 
     if (ready !== 1) {
       throw new Error("Database ping query failed.");
     }
 
-    console.log(`drizzle_check=ok users_count=${usersCount}`);
+    console.log(`drizzle_check=ok blueprints_count=${blueprintCount}`);
   } finally {
     await postgresClient.end({ timeout: 5 });
   }
