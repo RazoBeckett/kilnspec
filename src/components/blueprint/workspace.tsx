@@ -10,8 +10,13 @@ import {
   Conversation,
   ConversationContent,
   PromptComposer,
-  SuggestionChip,
 } from "@/components/ui/ai-chat";
+import { PromptInput } from "@/components/ui/prompt-input";
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+} from "@/components/ui/resizable";
 import type {
   AgentRun,
   Blueprint,
@@ -390,7 +395,7 @@ export function BlueprintWorkspace({
   }, [blueprint.id, router]);
 
   return (
-    <div className="grid min-h-[calc(100vh-53px)] lg:grid-cols-[240px_minmax(0,1fr)_360px]">
+    <div className="grid min-h-[calc(100vh-53px)] lg:grid-cols-[240px_minmax(0,1fr)]">
       {/* Left Panel - Agent Status */}
       <aside className="order-2 border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4 lg:order-1">
         <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
@@ -487,203 +492,195 @@ export function BlueprintWorkspace({
         </div>
       </aside>
 
-      {/* Center Panel - Chat */}
-      <section className="order-1 flex min-h-[72vh] flex-col bg-[var(--bg-primary)] lg:order-2">
-        <div className="border-b border-[var(--border-subtle)] px-6 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                Blueprint session
-              </p>
-              <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
-                {blueprint.title ?? "Untitled Blueprint"}
-              </h1>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                {blueprint.modelProvider}
-              </span>
-              <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
-                {blueprint.modelName}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <Conversation>
-          <ConversationContent>
-            {optimisticMessages.map((message) => (
-              <ChatMessageCard
-                key={message.id}
-                role={message.role}
-                agentIndex={message.agentIndex}
-              >
-                <p className="font-[family-name:var(--font-ibm-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                  {formatRoleLabel(message.role, message.agentIndex)}
+      <ResizablePanelGroup
+        orientation="horizontal"
+        className="order-1 lg:order-2"
+      >
+        {/* Center Panel - Chat */}
+        <ResizablePanel
+          defaultSize={60}
+          minSize={30}
+          className="flex min-h-[72vh] flex-col bg-[var(--bg-primary)]"
+        >
+          <div className="border-b border-[var(--border-subtle)] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  Blueprint session
                 </p>
-                <p className="mt-2 whitespace-pre-wrap font-[family-name:var(--font-ibm-mono)] text-sm leading-7">
-                  {message.content}
-                </p>
-                {message.uiSpec ? (
-                  <UiSpecRenderer
-                    disabled={isPending || isGenerating}
-                    onChoice={(value) => {
-                      const nextAgent = message.agentIndex
-                        ? message.agentIndex + 1
-                        : null;
-                      void sendMessage(
-                        serializeChoiceResponse(value),
-                        nextAgent,
-                      );
-                    }}
-                    onConfirm={(value, spec) => {
-                      const serialized = serializeConfirmResponse(value, spec);
-                      const shouldGenerate =
-                        value &&
-                        spec.props.confirmLabel
-                          .toLowerCase()
-                          .includes("generate prd");
-                      const nextAgent = shouldGenerate
-                        ? null
-                        : message.agentIndex
-                          ? message.agentIndex + 1
-                          : null;
-
-                      if (shouldGenerate) {
-                        void sendMessage(serialized, null).then(() =>
-                          generateDocument(),
-                        );
-                        return;
-                      }
-
-                      void sendMessage(serialized, nextAgent);
-                    }}
-                    onForm={(values) => {
-                      const nextAgent = message.agentIndex
-                        ? message.agentIndex + 1
-                        : null;
-                      void sendMessage(
-                        serializeFormResponse(values),
-                        nextAgent,
-                      );
-                    }}
-                    spec={message.uiSpec}
-                  />
-                ) : null}
-              </ChatMessageCard>
-            ))}
-          </ConversationContent>
-
-          <PromptComposer>
-            <div className="mb-3 flex flex-wrap gap-2">
-              {suggestions.map((suggestion) => (
-                <SuggestionChip
-                  disabled={isPending || isGenerating}
-                  key={suggestion}
-                  onClick={() => {
-                    setDraft(suggestion);
-                  }}
-                >
-                  {suggestion}
-                </SuggestionChip>
-              ))}
-            </div>
-            <form
-              className="flex gap-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void sendMessage(draft, pendingAgentIndex);
-              }}
-            >
-              <textarea
-                className="min-h-[76px] flex-1 resize-none border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-4 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
-                onChange={(event) => {
-                  setDraft(event.target.value);
-                }}
-                placeholder="Describe the product, answer a follow-up, or refine the scope."
-                value={draft}
-              />
-              <button
-                className="border-2 border-[var(--accent)] bg-[var(--accent)] px-5 py-4 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-                disabled={isPending || isGenerating || !draft.trim()}
-                type="submit"
-              >
-                {isPending ? "Sending..." : "Send"}
-              </button>
-            </form>
-            {errorMessage ? (
-              <p className="mt-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--accent)]">
-                {errorMessage}
-              </p>
-            ) : null}
-          </PromptComposer>
-        </Conversation>
-      </section>
-
-      {/* Right Panel - Document Preview */}
-      <aside className="order-3 border-l border-[var(--border-subtle)] bg-[var(--bg-document)] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-          <div>
-            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Live document
-            </p>
-            <h2 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
-              PRD.md
-            </h2>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {documents[0] ? (
-              <>
-                <a
-                  className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-                  href={`/api/blueprints/${blueprint.id}/document`}
-                >
-                  Markdown
-                </a>
-                <Link
-                  className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-                  href={`/blueprint/${blueprint.id}/export`}
-                >
-                  Export
-                </Link>
-              </>
-            ) : null}
-            <button
-              className={`border-2 px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                documents[0]
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
-                  : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-              }`}
-              disabled={!canGenerate || isGenerating}
-              onClick={() => {
-                void generateDocument();
-              }}
-              type="button"
-            >
-              {isGenerating ? "Streaming..." : "Generate"}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-6 max-h-[68vh] overflow-y-auto">
-          {streamedDocument ? (
-            <MarkdownPreview content={streamedDocument} />
-          ) : (
-            <div className="grid min-h-[46vh] place-items-center text-center">
-              <div className="max-w-xs">
-                <p className="font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
-                  The document panel stays live while the blueprint is being
-                  written.
-                </p>
-                <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-                  Finish the four specialist passes in the center panel, then
-                  stream PRD generation here.
-                </p>
+                <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                  {blueprint.title ?? "Untitled Blueprint"}
+                </h1>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                  {blueprint.modelProvider}
+                </span>
+                <span className="border-2 border-[var(--border-subtle)] px-3 py-1 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
+                  {blueprint.modelName}
+                </span>
               </div>
             </div>
-          )}
-        </div>
-      </aside>
+          </div>
+
+          <Conversation>
+            <ConversationContent>
+              {optimisticMessages.map((message) => (
+                <ChatMessageCard
+                  key={message.id}
+                  role={message.role}
+                  agentIndex={message.agentIndex}
+                >
+                  <p className="font-[family-name:var(--font-ibm-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                    {formatRoleLabel(message.role, message.agentIndex)}
+                  </p>
+                  <p className="mt-2 whitespace-pre-wrap font-[family-name:var(--font-ibm-mono)] text-sm leading-7">
+                    {message.content}
+                  </p>
+                  {message.uiSpec ? (
+                    <UiSpecRenderer
+                      disabled={isPending || isGenerating}
+                      onChoice={(value) => {
+                        const nextAgent = message.agentIndex
+                          ? message.agentIndex + 1
+                          : null;
+                        void sendMessage(
+                          serializeChoiceResponse(value),
+                          nextAgent,
+                        );
+                      }}
+                      onConfirm={(value, spec) => {
+                        const serialized = serializeConfirmResponse(
+                          value,
+                          spec,
+                        );
+                        const shouldGenerate =
+                          value &&
+                          spec.props.confirmLabel
+                            .toLowerCase()
+                            .includes("generate prd");
+                        const nextAgent = shouldGenerate
+                          ? null
+                          : message.agentIndex
+                            ? message.agentIndex + 1
+                            : null;
+
+                        if (shouldGenerate) {
+                          void sendMessage(serialized, null).then(() =>
+                            generateDocument(),
+                          );
+                          return;
+                        }
+
+                        void sendMessage(serialized, nextAgent);
+                      }}
+                      onForm={(values) => {
+                        const nextAgent = message.agentIndex
+                          ? message.agentIndex + 1
+                          : null;
+                        void sendMessage(
+                          serializeFormResponse(values),
+                          nextAgent,
+                        );
+                      }}
+                      spec={message.uiSpec}
+                    />
+                  ) : null}
+                </ChatMessageCard>
+              ))}
+            </ConversationContent>
+
+            <PromptComposer>
+              <PromptInput
+                value={draft}
+                onChange={setDraft}
+                onSubmit={() => void sendMessage(draft, pendingAgentIndex)}
+                placeholder="Describe the product, answer a follow-up, or refine the scope."
+                disabled={isPending || isGenerating}
+                showAttachment={false}
+                showSearch={false}
+                suggestions={suggestions}
+              />
+              {errorMessage ? (
+                <p className="mt-3 font-mono text-sm text-accent">
+                  {errorMessage}
+                </p>
+              ) : null}
+            </PromptComposer>
+          </Conversation>
+        </ResizablePanel>
+
+        <ResizableHandle withHandle />
+
+        {/* Right Panel - Document Preview */}
+        <ResizablePanel
+          defaultSize={40}
+          minSize={25}
+          className="border-l border-[var(--border-subtle)] bg-[var(--bg-document)] p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+            <div>
+              <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                Live document
+              </p>
+              <h2 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                PRD.md
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {documents[0] ? (
+                <>
+                  <a
+                    className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                    href={`/api/blueprints/${blueprint.id}/document`}
+                  >
+                    Markdown
+                  </a>
+                  <Link
+                    className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                    href={`/blueprint/${blueprint.id}/export`}
+                  >
+                    Export
+                  </Link>
+                </>
+              ) : null}
+              <button
+                className={`border-2 px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                  documents[0]
+                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
+                    : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                }`}
+                disabled={!canGenerate || isGenerating}
+                onClick={() => {
+                  void generateDocument();
+                }}
+                type="button"
+              >
+                {isGenerating ? "Streaming..." : "Generate"}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-6 max-h-[68vh] overflow-y-auto">
+            {streamedDocument ? (
+              <MarkdownPreview content={streamedDocument} />
+            ) : (
+              <div className="grid min-h-[46vh] place-items-center text-center">
+                <div className="max-w-xs">
+                  <p className="font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                    The document panel stays live while the blueprint is being
+                    written.
+                  </p>
+                  <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
+                    Finish the four specialist passes in the center panel, then
+                    stream PRD generation here.
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        </ResizablePanel>
+      </ResizablePanelGroup>
     </div>
   );
 }
