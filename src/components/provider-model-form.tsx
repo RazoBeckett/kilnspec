@@ -2,9 +2,14 @@
 
 import * as React from "react";
 import {
-  DEFAULT_PROVIDER,
+  GROQ_MODELS,
+  getProviderFromModel,
   MODEL_CATALOG,
-  normalizeOpenAIModel,
+  type ModelName,
+  normalizeModelName,
+  OPENAI_MODELS,
+  PROVIDER_LABELS,
+  type ProviderId,
 } from "@/lib/blueprint";
 
 interface ProviderModelFormProps {
@@ -22,11 +27,25 @@ export function ProviderModelForm({
   titleEnabled = false,
   note,
 }: ProviderModelFormProps) {
-  const [model, setModel] = React.useState(normalizeOpenAIModel(initialModel));
+  const [provider, setProvider] = React.useState<ProviderId>(
+    getProviderFromModel(initialModel),
+  );
+  const [model, setModel] = React.useState<ModelName>(
+    normalizeModelName(provider, initialModel),
+  );
+
+  const handleProviderChange = (newProvider: ProviderId) => {
+    setProvider(newProvider);
+    const defaultModel: ModelName =
+      newProvider === "groq" ? "llama-3.1-8b-instant" : "gpt-5-mini";
+    setModel(defaultModel);
+  };
+
+  const providers = Object.keys(MODEL_CATALOG) as ProviderId[];
 
   return (
     <form action={action} className="space-y-6">
-      <input name="provider" type="hidden" value={DEFAULT_PROVIDER} />
+      <input name="provider" type="hidden" value={provider} />
 
       {titleEnabled ? (
         <label className="grid gap-2">
@@ -45,21 +64,46 @@ export function ProviderModelForm({
       <div className="grid gap-4">
         <label className="grid gap-2">
           <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            OpenAI model
+            Provider
+          </span>
+          <select
+            className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
+            onChange={(event) => {
+              handleProviderChange(event.target.value as ProviderId);
+            }}
+            value={provider}
+          >
+            {providers.map((p) => (
+              <option key={p} value={p}>
+                {PROVIDER_LABELS[p]}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="grid gap-2">
+          <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Model
           </span>
           <select
             className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
             name="model"
             onChange={(event) => {
-              setModel(normalizeOpenAIModel(event.target.value));
+              setModel(event.target.value as ModelName);
             }}
             value={model}
           >
-            {MODEL_CATALOG.openai.map((modelName) => (
-              <option key={modelName} value={modelName}>
-                {modelName}
-              </option>
-            ))}
+            {provider === "groq"
+              ? GROQ_MODELS.map((modelName) => (
+                  <option key={modelName} value={modelName}>
+                    {modelName}
+                  </option>
+                ))
+              : OPENAI_MODELS.map((modelName) => (
+                  <option key={modelName} value={modelName}>
+                    {modelName}
+                  </option>
+                ))}
           </select>
         </label>
       </div>
