@@ -1,5 +1,6 @@
-import { Agent, run } from "@openai/agents";
+import { Agent, run, setDefaultOpenAIClient } from "@openai/agents";
 import { Result, TaggedError } from "better-result";
+import OpenAI from "openai";
 import { z } from "zod";
 import type { AgentRun, Blueprint, BlueprintMessage } from "@/db/schema";
 import {
@@ -7,7 +8,9 @@ import {
   type AgentIndex,
   type ChoiceOption,
   type FormField,
-  normalizeOpenAIModel,
+  getProviderFromModel,
+  normalizeModelName,
+  type ProviderId,
   type UiSpec,
 } from "@/lib/blueprint";
 
@@ -92,8 +95,9 @@ const executionSchema = z.object({
 
 type FeasibilityOutput = z.infer<typeof feasibilitySchema>;
 
-class MissingOpenAIKeyError extends TaggedError("MissingOpenAIKeyError")<{
+class MissingAPIKeyError extends TaggedError("MissingAPIKeyError")<{
   message: string;
+  provider: ProviderId;
 }>() {}
 
 class AgentExecutionError extends TaggedError("AgentExecutionError")<{
@@ -106,7 +110,7 @@ class NoPendingStageError extends TaggedError("NoPendingStageError")<{
 }>() {}
 
 export type BlueprintAIError =
-  | MissingOpenAIKeyError
+  | MissingAPIKeyError
   | AgentExecutionError
   | NoPendingStageError;
 
@@ -118,22 +122,62 @@ interface WorkflowStep {
   uiSpec?: UiSpec;
 }
 
-function getOpenAIModel(blueprint: Blueprint) {
-  return normalizeOpenAIModel(blueprint.modelName);
+function getModel(blueprint: Blueprint) {
+  return normalizeModelName(
+    blueprint.modelProvider as ProviderId,
+    blueprint.modelName,
+  );
 }
 
-function ensureOpenAIKey() {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
+function getProvider(blueprint: Blueprint): ProviderId {
+  return getProviderFromModel(blueprint.modelName);
+}
 
-  if (!apiKey) {
-    return Result.err<true, MissingOpenAIKeyError>(
-      new MissingOpenAIKeyError({
-        message: "Set OPENAI_API_KEY before running blueprint agents.",
-      }),
-    );
+function ensureAPIKey(blueprint: Blueprint) {
+  const provider = getProvider(blueprint);
+
+  if (provider === "groq") {
+    const apiKey = process.env.GROQ_API_KEY?.trim();
+    if (!apiKey) {
+      return Result.err<true, MissingAPIKeyError>(
+        new MissingAPIKeyError({
+          message: "Set GROQ_API_KEY before running blueprint agents.",
+          provider: "groq",
+        }),
+      );
+    }
+  } else {
+    const apiKey = process.env.OPENAI_API_KEY?.trim();
+    if (!apiKey) {
+      return Result.err<true, MissingAPIKeyError>(
+        new MissingAPIKeyError({
+          message: "Set OPENAI_API_KEY before running blueprint agents.",
+          provider: "openai",
+        }),
+      );
+    }
   }
 
   return Result.ok(true);
+}
+
+function createClient(provider: ProviderId) {
+  if (provider === "groq") {
+    return new OpenAI({
+      baseURL: "https://api.groq.com/openai/v1",
+      apiKey: process.env.GROQ_API_KEY,
+    }) as unknown as Parameters<typeof setDefaultOpenAIClient>[0];
+  }
+  return new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  }) as unknown as Parameters<typeof setDefaultOpenAIClient>[0];
+}
+
+function configureClientForBlueprint(blueprint: Blueprint) {
+  const provider = getProvider(blueprint);
+  const client = createClient(provider);
+  setDefaultOpenAIClient(client);
+  return provider;
 }
 
 function getNextAgentIndex(agentRuns: AgentRun[]) {
@@ -182,7 +226,7 @@ function buildSharedContext(
 ) {
   return [
     `Project title: ${blueprint.title ?? "Untitled Blueprint"}`,
-    `Locked OpenAI model: ${getOpenAIModel(blueprint)}`,
+    `Locked OpenAI model: ${getModel(blueprint)}`,
     "",
     "Conversation transcript:",
     formatTranscript(messages),
@@ -297,7 +341,7 @@ async function runFeasibilityStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getOpenAIModel(blueprint);
+  const model = getModel(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -354,7 +398,7 @@ async function runArchitectureStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getOpenAIModel(blueprint);
+  const model = getModel(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -405,7 +449,7 @@ async function runRiskStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getOpenAIModel(blueprint);
+  const model = getModel(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -457,7 +501,7 @@ async function runExecutionStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getOpenAIModel(blueprint);
+  const model = getModel(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -524,7 +568,8 @@ export async function runNextBlueprintStage({
   messages: BlueprintMessage[];
   agentRuns: AgentRun[];
 }) {
-  const keyCheck = ensureOpenAIKey();
+  configureClientForBlueprint(blueprint);
+  const keyCheck = ensureAPIKey(blueprint);
 
   if (Result.isError(keyCheck)) {
     return Result.err<WorkflowStep, BlueprintAIError>(keyCheck.error);
@@ -568,13 +613,14 @@ export async function generateBlueprintDocument({
   messages: BlueprintMessage[];
   agentRuns: AgentRun[];
 }) {
-  const keyCheck = ensureOpenAIKey();
+  configureClientForBlueprint(blueprint);
+  const keyCheck = ensureAPIKey(blueprint);
 
   if (Result.isError(keyCheck)) {
     return Result.err<string, BlueprintAIError>(keyCheck.error);
   }
 
-  const model = getOpenAIModel(blueprint);
+  const model = getModel(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -606,7 +652,7 @@ export async function generateBlueprintDocument({
 }
 
 export function buildBlueprintAiErrorMessage(error: BlueprintAIError) {
-  if (MissingOpenAIKeyError.is(error)) {
+  if (MissingAPIKeyError.is(error)) {
     return error.message;
   }
 
@@ -614,5 +660,5 @@ export function buildBlueprintAiErrorMessage(error: BlueprintAIError) {
     return error.message;
   }
 
-  return "The OpenAI agent run failed. Check your OPENAI_API_KEY, selected model, and network access, then retry.";
+  return "The agent run failed. Check your API key, selected model, and network access, then retry.";
 }

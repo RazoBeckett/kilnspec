@@ -1,17 +1,27 @@
 export const OPENAI_MODELS = ["gpt-5.2", "gpt-5-mini", "gpt-5-nano"] as const;
 
+export const GROQ_MODELS = [
+  "llama-3.3-70b-versatile",
+  "llama-3.1-8b-instant",
+  "qwen/qwen3-32b",
+] as const;
+
 export const MODEL_CATALOG = {
   openai: OPENAI_MODELS,
+  groq: GROQ_MODELS,
 } as const;
 
 export const DEFAULT_PROVIDER = "openai" as const;
 export const DEFAULT_MODEL = "gpt-5-mini" as const;
 
 export type ProviderId = keyof typeof MODEL_CATALOG;
-export type ModelName = (typeof OPENAI_MODELS)[number];
+export type OpenAIModel = (typeof OPENAI_MODELS)[number];
+export type GroqModel = (typeof GROQ_MODELS)[number];
+export type ModelName = OpenAIModel | GroqModel;
 
 export const PROVIDER_LABELS: Record<ProviderId, string> = {
   openai: "OpenAI",
+  groq: "Groq",
 };
 
 export const AGENTS = [
@@ -107,22 +117,44 @@ export function getDefaultModel(
 }
 
 export function isProviderId(value: string): value is ProviderId {
-  return value === DEFAULT_PROVIDER;
+  return value === "openai" || value === "groq";
+}
+
+export function getProviderFromModel(modelName: string): ProviderId {
+  if (GROQ_MODELS.includes(modelName as GroqModel)) {
+    return "groq";
+  }
+  return "openai";
 }
 
 export function isModelForProvider(
   provider: ProviderId,
   value: string,
 ): value is ModelName {
-  return provider === DEFAULT_PROVIDER
-    ? OPENAI_MODELS.some((modelName) => modelName === value)
-    : false;
+  if (provider === "openai") {
+    return OPENAI_MODELS.some((modelName) => modelName === value);
+  }
+  if (provider === "groq") {
+    return GROQ_MODELS.some((modelName) => modelName === value);
+  }
+  return false;
+}
+
+export function normalizeModelName(
+  provider: ProviderId,
+  value: string | null | undefined,
+): ModelName {
+  if (provider === "groq" && value && isModelForProvider("groq", value)) {
+    return value;
+  }
+  if (provider === "openai" && value && isModelForProvider("openai", value)) {
+    return value;
+  }
+  return provider === "groq" ? "llama-3.1-8b-instant" : "gpt-5-mini";
 }
 
 export function normalizeOpenAIModel(
   value: string | null | undefined,
 ): ModelName {
-  return value && isModelForProvider(DEFAULT_PROVIDER, value)
-    ? value
-    : DEFAULT_MODEL;
+  return normalizeModelName("openai", value);
 }
