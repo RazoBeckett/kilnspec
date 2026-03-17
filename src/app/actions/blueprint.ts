@@ -8,9 +8,9 @@ import { db } from "@/db";
 import { getBlueprintWorkspace, getUserPreferences } from "@/db/queries";
 import { agentRuns, blueprints, messages, userPreferences } from "@/db/schema";
 import {
-  DEFAULT_PROVIDER,
   getDefaultModel,
-  normalizeOpenAIModel,
+  getProviderFromModel,
+  normalizeModelName,
 } from "@/lib/blueprint";
 import { deriveBlueprintTitle } from "@/lib/blueprint-engine";
 import {
@@ -26,8 +26,12 @@ function normalizeField(value: FormDataEntryValue | null) {
 export async function createBlueprintAction(formData: FormData) {
   const session = await requireSession();
   const modelValue = normalizeField(formData.get("model"));
+  const providerValue = normalizeField(formData.get("provider"));
   const requestedTitle = normalizeField(formData.get("title"));
-  const modelName = normalizeOpenAIModel(modelValue);
+
+  const provider =
+    getProviderFromModel(modelValue) || providerValue || getDefaultModel();
+  const modelName = normalizeModelName(provider, modelValue);
 
   const [blueprint] = await db
     .insert(blueprints)
@@ -35,7 +39,7 @@ export async function createBlueprintAction(formData: FormData) {
       userId: session.user.id,
       title: requestedTitle || null,
       status: "active",
-      modelProvider: DEFAULT_PROVIDER,
+      modelProvider: provider,
       modelName,
     })
     .returning();
@@ -50,13 +54,13 @@ export async function createBlueprintAction(formData: FormData) {
       .insert(userPreferences)
       .values({
         userId: session.user.id,
-        defaultProvider: DEFAULT_PROVIDER,
+        defaultProvider: provider,
         defaultModel: modelName,
       })
       .onConflictDoUpdate({
         target: userPreferences.userId,
         set: {
-          defaultProvider: DEFAULT_PROVIDER,
+          defaultProvider: provider,
           defaultModel: modelName,
           updatedAt: new Date(),
         },
@@ -70,19 +74,23 @@ export async function createBlueprintAction(formData: FormData) {
 export async function savePreferencesAction(formData: FormData) {
   const session = await requireSession();
   const modelValue = normalizeField(formData.get("model"));
-  const modelName = normalizeOpenAIModel(modelValue);
+  const providerValue = normalizeField(formData.get("provider"));
+
+  const provider =
+    getProviderFromModel(modelValue) || providerValue || getDefaultModel();
+  const modelName = normalizeModelName(provider, modelValue);
 
   await db
     .insert(userPreferences)
     .values({
       userId: session.user.id,
-      defaultProvider: DEFAULT_PROVIDER,
+      defaultProvider: provider,
       defaultModel: modelName,
     })
     .onConflictDoUpdate({
       target: userPreferences.userId,
       set: {
-        defaultProvider: DEFAULT_PROVIDER,
+        defaultProvider: provider,
         defaultModel: modelName,
         updatedAt: new Date(),
       },
@@ -205,7 +213,7 @@ export async function getPreferredProviderAndModel() {
   const preferences = await getUserPreferences(session.user.id);
 
   return {
-    defaultProvider: DEFAULT_PROVIDER,
+    defaultProvider: preferences?.defaultProvider ?? getDefaultModel(),
     defaultModel: preferences?.defaultModel ?? getDefaultModel(),
   };
 }
