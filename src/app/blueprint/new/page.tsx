@@ -2,14 +2,21 @@ import Link from "next/link";
 import { createBlueprintAction } from "@/app/actions/blueprint";
 import { ProviderModelForm } from "@/components/provider-model-form";
 import { getUserPreferences } from "@/db/queries";
-import { getDefaultModel, normalizeOpenAIModel } from "@/lib/blueprint";
+import {
+  getDefaultModel,
+  getProviderFromModel,
+  normalizeModelName,
+} from "@/lib/blueprint";
 import { requireSession } from "@/lib/session";
 
 export default async function NewBlueprintPage() {
   const session = await requireSession();
   const preferences = await getUserPreferences(session.user.id);
   const model = preferences
-    ? normalizeOpenAIModel(preferences.defaultModel)
+    ? normalizeModelName(
+        getProviderFromModel(preferences.defaultModel),
+        preferences.defaultModel,
+      )
     : getDefaultModel();
 
   return (
@@ -24,7 +31,7 @@ export default async function NewBlueprintPage() {
               Lock the model before the session starts
             </h1>
             <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-              The selected OpenAI model stays fixed for the blueprint so the
+              The selected model stays fixed for the blueprint so the
               conversation, agent outputs, and generated PRD stay internally
               consistent.
             </p>
@@ -42,7 +49,7 @@ export default async function NewBlueprintPage() {
             <ProviderModelForm
               action={createBlueprintAction}
               initialModel={model}
-              note="OpenAI is the only provider in v1. Set OPENAI_API_KEY and the selected model will power the full specialist workflow."
+              note="Select a provider and model. Set GROQ_API_KEY or OPENAI_API_KEY in your environment. The selected model powers the full specialist workflow."
               submitLabel="Start blueprint session"
               titleEnabled
             />

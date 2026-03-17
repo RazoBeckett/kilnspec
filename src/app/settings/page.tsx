@@ -2,14 +2,21 @@ import { savePreferencesAction } from "@/app/actions/blueprint";
 import { AccountSettingsForm } from "@/components/account-settings-form";
 import { ProviderModelForm } from "@/components/provider-model-form";
 import { getUserPreferences } from "@/db/queries";
-import { getDefaultModel, normalizeOpenAIModel } from "@/lib/blueprint";
+import {
+  getDefaultModel,
+  getProviderFromModel,
+  normalizeModelName,
+} from "@/lib/blueprint";
 import { requireSession } from "@/lib/session";
 
 export default async function SettingsPage() {
   const session = await requireSession();
   const preferences = await getUserPreferences(session.user.id);
   const model = preferences
-    ? normalizeOpenAIModel(preferences.defaultModel)
+    ? normalizeModelName(
+        getProviderFromModel(preferences.defaultModel),
+        preferences.defaultModel,
+      )
     : getDefaultModel();
 
   return (
@@ -51,7 +58,7 @@ export default async function SettingsPage() {
           <ProviderModelForm
             action={savePreferencesAction}
             initialModel={model}
-            note="This saves the default OpenAI model for new sessions. Existing blueprints keep the model they were created with."
+            note="This saves the default provider and model for new blueprints. Existing blueprints keep the model they were created with."
             submitLabel="Save preferences"
           />
         </div>
