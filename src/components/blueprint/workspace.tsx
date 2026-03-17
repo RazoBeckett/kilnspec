@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 import { submitBlueprintMessageAction } from "@/app/actions/blueprint";
+import { LeftSidebar } from "@/components/blueprint/left-sidebar";
 import { MarkdownPreview } from "@/components/markdown-preview";
 import {
   ChatMessageCard,
@@ -85,23 +86,6 @@ function deriveAgentStatuses(
       return [agent.index, awaitingInput ? "Needs Input" : "Complete"];
     }),
   );
-}
-
-function getStatusColor(status: AgentStatus): string {
-  switch (status) {
-    case "Running":
-      return "var(--status-running)";
-    case "Complete":
-      return "var(--status-complete)";
-    case "Needs Input":
-      return "var(--status-needs-input)";
-    default:
-      return "var(--status-idle)";
-  }
-}
-
-function statusBadge(status: AgentStatus) {
-  return status.toLowerCase().replace(/\s+/g, " ");
 }
 
 function formatRoleLabel(
@@ -314,11 +298,6 @@ export function BlueprintWorkspace({
     agentRuns,
     pendingAgentIndex,
   );
-  const suggestions = [
-    "Summarize the core problem in one paragraph",
-    "List the MVP constraints we should preserve",
-    "Call out what makes this different from generic ChatGPT prompting",
-  ];
 
   const sendMessage = React.useCallback(
     async (content: string, nextAgentIndex: number | null) => {
@@ -329,13 +308,15 @@ export function BlueprintWorkspace({
       }
 
       setErrorMessage(null);
-      addOptimisticMessage({
-        id: `optimistic-${Date.now()}`,
-        role: "user",
-        content: normalizedContent,
-        uiSpec: null,
-        agentIndex: null,
-        createdAt: new Date(),
+      React.startTransition(() => {
+        addOptimisticMessage({
+          id: `optimistic-${Date.now()}`,
+          role: "user",
+          content: normalizedContent,
+          uiSpec: null,
+          agentIndex: null,
+          createdAt: new Date(),
+        });
       });
       setDraft("");
       setPendingAgentIndex(nextAgentIndex);
@@ -395,114 +376,26 @@ export function BlueprintWorkspace({
   }, [blueprint.id, router]);
 
   return (
-    <div className="grid min-h-[calc(100vh-53px)] lg:grid-cols-[240px_minmax(0,1fr)]">
-      {/* Left Panel - Agent Status */}
-      <aside className="order-2 border-r border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4 lg:order-1">
-        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Agents
-        </p>
-
-        <div className="mt-4 grid gap-2">
-          {AGENTS.map((agent) => (
-            <div
-              className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-3"
-              key={agent.index}
-              style={
-                statuses[agent.index] === "Running"
-                  ? {
-                      backgroundColor: "var(--bg-inverted)",
-                      borderColor: "var(--accent)",
-                    }
-                  : {}
-              }
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className={`inline-block h-2 w-2 ${statuses[agent.index] === "Running" ? "status-pulse" : ""}`}
-                  style={{
-                    backgroundColor: getStatusColor(statuses[agent.index]),
-                  }}
-                />
-                <span
-                  className="font-[family-name:var(--font-barlow)] text-[13px] font-bold uppercase tracking-[0.04em]"
-                  style={{
-                    color:
-                      statuses[agent.index] === "Running"
-                        ? "var(--text-inverted)"
-                        : "var(--text-primary)",
-                  }}
-                >
-                  {agent.name}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center justify-between">
-                <span
-                  className="font-[family-name:var(--font-ibm-mono)] text-[11px]"
-                  style={{
-                    color:
-                      statuses[agent.index] === "Running"
-                        ? "var(--text-inverted)"
-                        : "var(--text-muted)",
-                  }}
-                >
-                  {agent.label}
-                </span>
-                <span
-                  className="font-[family-name:var(--font-ibm-mono)] text-[11px] uppercase tracking-[0.04em]"
-                  style={{
-                    color:
-                      statuses[agent.index] === "Running"
-                        ? "var(--text-inverted)"
-                        : "var(--text-muted)",
-                  }}
-                >
-                  {statusBadge(statuses[agent.index])}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-6 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-3">
-          <div className="flex items-center justify-between">
-            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Session files
-            </p>
-            <span className="font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
-              {documents.length}
-            </span>
-          </div>
-          <div className="mt-3 grid gap-2">
-            {documents.length === 0 ? (
-              <p className="border-2 border-dashed border-[var(--border-subtle)] px-3 py-3 font-[family-name:var(--font-ibm-mono)] text-xs text-[var(--text-muted)]">
-                Files appear here as the blueprint is generated.
-              </p>
-            ) : (
-              documents.map((document) => (
-                <Link
-                  className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] transition hover:border-[var(--accent)]"
-                  href={`/blueprint/${blueprint.id}/export`}
-                  key={document.id}
-                >
-                  {document.filename}
-                </Link>
-              ))
-            )}
-          </div>
-        </div>
-      </aside>
+    <div className="grid h-[calc(100vh-56px)] lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="order-2 h-full lg:order-1">
+        <LeftSidebar
+          blueprintId={blueprint.id}
+          documents={documents}
+          agentStatuses={statuses}
+        />
+      </div>
 
       <ResizablePanelGroup
         orientation="horizontal"
-        className="order-1 lg:order-2"
+        className="order-1 h-full lg:order-2"
       >
         {/* Center Panel - Chat */}
         <ResizablePanel
           defaultSize={60}
           minSize={30}
-          className="flex min-h-[72vh] flex-col bg-[var(--bg-primary)]"
+          className="flex h-full flex-col bg-[var(--bg-primary)]"
         >
-          <div className="border-b border-[var(--border-subtle)] px-6 py-4">
+          <div className="flex-shrink-0 border-b border-[var(--border-subtle)] px-6 py-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
@@ -599,7 +492,6 @@ export function BlueprintWorkspace({
                 disabled={isPending || isGenerating}
                 showAttachment={false}
                 showSearch={false}
-                suggestions={suggestions}
               />
               {errorMessage ? (
                 <p className="mt-3 font-mono text-sm text-accent">
@@ -616,56 +508,58 @@ export function BlueprintWorkspace({
         <ResizablePanel
           defaultSize={40}
           minSize={25}
-          className="border-l border-[var(--border-subtle)] bg-[var(--bg-document)] p-6"
+          className="flex h-full flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-document)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-            <div>
-              <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                Live document
-              </p>
-              <h2 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
-                PRD.md
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {documents[0] ? (
-                <>
-                  <a
-                    className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-                    href={`/api/blueprints/${blueprint.id}/document`}
-                  >
-                    Markdown
-                  </a>
-                  <Link
-                    className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-                    href={`/blueprint/${blueprint.id}/export`}
-                  >
-                    Export
-                  </Link>
-                </>
-              ) : null}
-              <button
-                className={`border-2 px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                  documents[0]
-                    ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
-                    : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-                }`}
-                disabled={!canGenerate || isGenerating}
-                onClick={() => {
-                  void generateDocument();
-                }}
-                type="button"
-              >
-                {isGenerating ? "Streaming..." : "Generate"}
-              </button>
+          <div className="flex-shrink-0 border-b border-[var(--border-subtle)] px-6 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+                  Live document
+                </p>
+                <h2 className="mt-2 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                  PRD.md
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {documents[0] ? (
+                  <>
+                    <a
+                      className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                      href={`/api/blueprints/${blueprint.id}/document`}
+                    >
+                      Markdown
+                    </a>
+                    <Link
+                      className="border-2 border-[var(--border-strong)] bg-transparent px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                      href={`/blueprint/${blueprint.id}/export`}
+                    >
+                      Export
+                    </Link>
+                  </>
+                ) : null}
+                <button
+                  className={`border-2 px-3 py-2 font-[family-name:var(--font-ibm-mono)] text-xs font-medium uppercase tracking-[0.06em] transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                    documents[0]
+                      ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
+                      : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+                  }`}
+                  disabled={!canGenerate || isGenerating}
+                  onClick={() => {
+                    void generateDocument();
+                  }}
+                  type="button"
+                >
+                  {isGenerating ? "Streaming..." : "Generate"}
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="mt-6 max-h-[68vh] overflow-y-auto">
+          <div className="flex-1 overflow-y-auto p-6">
             {streamedDocument ? (
               <MarkdownPreview content={streamedDocument} />
             ) : (
-              <div className="grid min-h-[46vh] place-items-center text-center">
+              <div className="grid h-full place-items-center text-center">
                 <div className="max-w-xs">
                   <p className="font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
                     The document panel stays live while the blueprint is being
