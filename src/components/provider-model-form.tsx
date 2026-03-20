@@ -37,7 +37,7 @@ export function ProviderModelForm({
   const handleProviderChange = (newProvider: ProviderId) => {
     setProvider(newProvider);
     const defaultModel: ModelName =
-      newProvider === "groq" ? "llama-3.1-8b-instant" : "gpt-5-mini";
+      newProvider === "groq" ? "openai/gpt-oss-120b" : "gpt-5-mini";
     setModel(defaultModel);
   };
 

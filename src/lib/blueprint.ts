@@ -1,8 +1,8 @@
 export const OPENAI_MODELS = ["gpt-5.2", "gpt-5-mini", "gpt-5-nano"] as const;
 
 export const GROQ_MODELS = [
-  "llama-3.3-70b-versatile",
-  "llama-3.1-8b-instant",
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
   "qwen/qwen3-32b",
 ] as const;
 
@@ -150,7 +150,7 @@ export function normalizeModelName(
   if (provider === "openai" && value && isModelForProvider("openai", value)) {
     return value;
   }
-  return provider === "groq" ? "llama-3.1-8b-instant" : "gpt-5-mini";
+  return provider === "groq" ? "openai/gpt-oss-120b" : "gpt-5-mini";
 }
 
 export function normalizeOpenAIModel(
