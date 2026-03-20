@@ -1,4 +1,4 @@
-import { Agent, run, setDefaultOpenAIClient } from "@openai/agents";
+import { Agent, OpenAIChatCompletionsModel, run } from "@openai/agents";
 import { Result, TaggedError } from "better-result";
 import OpenAI from "openai";
 import { z } from "zod";
@@ -161,23 +161,24 @@ function ensureAPIKey(blueprint: Blueprint) {
   return Result.ok(true);
 }
 
-function createClient(provider: ProviderId) {
+function createModel(provider: ProviderId, modelName: string) {
   if (provider === "groq") {
-    return new OpenAI({
+    const client = new OpenAI({
       baseURL: "https://api.groq.com/openai/v1",
-      apiKey: process.env.GROQ_API_KEY,
-    }) as unknown as Parameters<typeof setDefaultOpenAIClient>[0];
+      apiKey: process.env.GROQ_API_KEY || "",
+    });
+    return new OpenAIChatCompletionsModel(client, modelName);
   }
-  return new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY,
-  }) as unknown as Parameters<typeof setDefaultOpenAIClient>[0];
+  const client = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY || "",
+  });
+  return new OpenAIChatCompletionsModel(client, modelName);
 }
 
-function configureClientForBlueprint(blueprint: Blueprint) {
+function getModelForBlueprint(blueprint: Blueprint) {
   const provider = getProvider(blueprint);
-  const client = createClient(provider);
-  setDefaultOpenAIClient(client);
-  return provider;
+  const modelName = getModel(blueprint);
+  return createModel(provider, modelName);
 }
 
 function getNextAgentIndex(agentRuns: AgentRun[]) {
@@ -271,32 +272,33 @@ async function runStructuredAgent<TOutput extends z.ZodObject>({
   name: string;
   instructions: string;
   input: string;
-  model: string;
+  model: OpenAIChatCompletionsModel;
   outputType: TOutput;
 }): Promise<Result<z.infer<TOutput>, AgentExecutionError>> {
-  return Result.tryPromise({
-    try: async () => {
-      const agent = new Agent({
-        name,
-        instructions,
-        model,
-        outputType,
-      });
+  try {
+    const agent = new Agent({
+      name,
+      instructions,
+      model,
+      outputType,
+    });
 
-      const result = await run(agent, input);
+    const result = await run(agent, input);
 
-      if (!result.finalOutput) {
-        throw new Error(`${name} produced no structured output.`);
-      }
+    if (!result.finalOutput) {
+      throw new Error(`${name} produced no structured output.`);
+    }
 
-      return result.finalOutput as z.infer<TOutput>;
-    },
-    catch: (cause: unknown) =>
+    return Result.ok(result.finalOutput as z.infer<TOutput>);
+  } catch (cause: unknown) {
+    console.error(`[${name}] Agent execution failed:`, cause);
+    return Result.err(
       new AgentExecutionError({
         message: `${name} failed to produce a valid response.`,
         cause,
       }),
-  });
+    );
+  }
 }
 
 async function runTextAgent({
@@ -308,32 +310,33 @@ async function runTextAgent({
   name: string;
   instructions: string;
   input: string;
-  model: string;
+  model: OpenAIChatCompletionsModel;
 }) {
-  return Result.tryPromise({
-    try: async () => {
-      const agent = new Agent({
-        name,
-        instructions,
-        model,
-      });
+  try {
+    const agent = new Agent({
+      name,
+      instructions,
+      model,
+    });
 
-      const result = await run(agent, input);
-      const output =
-        typeof result.finalOutput === "string" ? result.finalOutput : "";
+    const result = await run(agent, input);
+    const output =
+      typeof result.finalOutput === "string" ? result.finalOutput : "";
 
-      if (!output.trim()) {
-        throw new Error(`${name} produced no markdown output.`);
-      }
+    if (!output.trim()) {
+      throw new Error(`${name} produced no markdown output.`);
+    }
 
-      return output.trim();
-    },
-    catch: (cause: unknown) =>
+    return Result.ok(output.trim());
+  } catch (cause: unknown) {
+    console.error(`[${name}] Text agent execution failed:`, cause);
+    return Result.err(
       new AgentExecutionError({
         message: `${name} failed to generate markdown.`,
         cause,
       }),
-  });
+    );
+  }
 }
 
 async function runFeasibilityStage(
@@ -341,7 +344,7 @@ async function runFeasibilityStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getModel(blueprint);
+  const model = getModelForBlueprint(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -398,7 +401,7 @@ async function runArchitectureStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getModel(blueprint);
+  const model = getModelForBlueprint(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -449,7 +452,7 @@ async function runRiskStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getModel(blueprint);
+  const model = getModelForBlueprint(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -501,7 +504,7 @@ async function runExecutionStage(
   messages: BlueprintMessage[],
   agentRuns: AgentRun[],
 ) {
-  const model = getModel(blueprint);
+  const model = getModelForBlueprint(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -568,7 +571,6 @@ export async function runNextBlueprintStage({
   messages: BlueprintMessage[];
   agentRuns: AgentRun[];
 }) {
-  configureClientForBlueprint(blueprint);
   const keyCheck = ensureAPIKey(blueprint);
 
   if (Result.isError(keyCheck)) {
@@ -613,14 +615,13 @@ export async function generateBlueprintDocument({
   messages: BlueprintMessage[];
   agentRuns: AgentRun[];
 }) {
-  configureClientForBlueprint(blueprint);
   const keyCheck = ensureAPIKey(blueprint);
 
   if (Result.isError(keyCheck)) {
     return Result.err<string, BlueprintAIError>(keyCheck.error);
   }
 
-  const model = getModel(blueprint);
+  const model = getModelForBlueprint(blueprint);
   const input = [
     buildSharedContext(blueprint, messages, agentRuns),
     "",
@@ -658,6 +659,14 @@ export function buildBlueprintAiErrorMessage(error: BlueprintAIError) {
 
   if (NoPendingStageError.is(error)) {
     return error.message;
+  }
+
+  if (AgentExecutionError.is(error)) {
+    const cause = error.cause;
+    if (cause instanceof Error) {
+      return `AI Error: ${cause.message}`;
+    }
+    return `AI Error: ${String(cause)}`;
   }
 
   return "The agent run failed. Check your API key, selected model, and network access, then retry.";
