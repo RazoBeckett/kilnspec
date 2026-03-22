@@ -3,24 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
+import { useAuth } from "@/components/auth-provider";
 import { authClient } from "@/lib/auth-client";
 
 export function UserMenu() {
   const [open, setOpen] = React.useState(false);
-  const [user, setUser] = React.useState<{
-    name?: string | null;
-    email?: string | null;
-  } | null>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const router = useRouter();
-
-  React.useEffect(() => {
-    authClient.getSession().then((res) => {
-      if (res.data?.user) {
-        setUser(res.data.user);
-      }
-    });
-  }, []);
+  const { session } = useAuth();
 
   React.useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -33,13 +23,13 @@ export function UserMenu() {
   }, []);
 
   const initials = React.useMemo(() => {
-    if (!user?.name) return "??";
-    const parts = user.name.trim().split(/\s+/);
+    if (!session?.user.name) return "??";
+    const parts = session.user.name.trim().split(/\s+/);
     if (parts.length === 1) {
       return parts[0].slice(0, 2).toUpperCase();
     }
     return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-  }, [user?.name]);
+  }, [session?.user.name]);
 
   async function handleSignOut() {
     await authClient.signOut();
@@ -63,7 +53,7 @@ export function UserMenu() {
         <div className="absolute right-0 top-full mt-2 w-48 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)]">
           <div className="border-b-2 border-[var(--border-strong)] px-4 py-3">
             <p className="font-[family-name:var(--font-ibm-mono)] text-sm font-medium text-[var(--text-primary)]">
-              {user?.name ?? "User"}
+              {session?.user.name ?? "User"}
             </p>
           </div>
 

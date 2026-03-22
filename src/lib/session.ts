@@ -3,9 +3,13 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 
 export async function getOptionalSession() {
-  return auth.api.getSession({
-    headers: await headers(),
-  });
+  try {
+    return await auth.api.getSession({
+      headers: await headers(),
+    });
+  } catch {
+    return null;
+  }
 }
 
 export async function requireSession() {
@@ -19,7 +23,11 @@ export async function requireSession() {
 }
 
 export async function getSessionFromHeaders(requestHeaders: Headers) {
-  return auth.api.getSession({
-    headers: requestHeaders,
-  });
+  try {
+    return await auth.api.getSession({
+      headers: requestHeaders,
+    });
+  } catch {
+    return null;
+  }
 }

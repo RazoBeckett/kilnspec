@@ -31,55 +31,30 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [session, setSession] = React.useState<Session | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const { data, isPending } = authClient.useSession();
 
-  React.useEffect(() => {
-    authClient.getSession().then((res) => {
-      if (res.data?.session && res.data?.user) {
-        setSession({
-          user: {
-            id: res.data.user.id,
-            name: res.data.user.name,
-            email: res.data.user.email,
-            image: res.data.user.image,
-          },
-        });
-      } else {
-        setSession(null);
-      }
-      setIsLoading(false);
-    });
+  const session = React.useMemo<Session | null>(() => {
+    if (!data?.session || !data?.user) {
+      return null;
+    }
 
-    const unsubscribe = authClient.onAuthStateChange((_event) => {
-      authClient.getSession().then((res) => {
-        if (res.data?.session && res.data?.user) {
-          setSession({
-            user: {
-              id: res.data.user.id,
-              name: res.data.user.name,
-              email: res.data.user.email,
-              image: res.data.user.image,
-            },
-          });
-        } else {
-          setSession(null);
-        }
-      });
-    });
-
-    return () => {
-      unsubscribe?.();
+    return {
+      user: {
+        id: data.user.id,
+        name: data.user.name,
+        email: data.user.email,
+        image: data.user.image,
+      },
     };
-  }, []);
+  }, [data]);
 
   const value = React.useMemo(
     () => ({
       session,
-      isLoading,
+      isLoading: isPending,
       isAuthenticated: !!session,
     }),
-    [session, isLoading],
+    [session, isPending],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
