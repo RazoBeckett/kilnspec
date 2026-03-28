@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, File, Folder, FolderOpen } from "lucide-react";
+import { ChevronRight, File, FolderOpen } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import type { BlueprintDocument } from "@/db/schema";
@@ -9,45 +9,12 @@ import { cn } from "@/lib/utils";
 
 interface FileNode {
   id: string;
+  href?: string;
   name: string;
   type: "file" | "folder";
   children?: FileNode[];
   isOpen?: boolean;
 }
-
-const defaultFileTree: FileNode[] = [
-  {
-    id: "src",
-    name: "src",
-    type: "folder",
-    isOpen: true,
-    children: [
-      {
-        id: "components",
-        name: "components",
-        type: "folder",
-        isOpen: false,
-        children: [
-          { id: "button.tsx", name: "button.tsx", type: "file" },
-          { id: "card.tsx", name: "card.tsx", type: "file" },
-        ],
-      },
-      { id: "app.tsx", name: "app.tsx", type: "file" },
-      { id: "main.tsx", name: "main.tsx", type: "file" },
-    ],
-  },
-  {
-    id: "docs",
-    name: "docs",
-    type: "folder",
-    isOpen: false,
-    children: [
-      { id: "readme.md", name: "README.md", type: "file" },
-      { id: "api.md", name: "API.md", type: "file" },
-    ],
-  },
-  { id: "package.json", name: "package.json", type: "file" },
-];
 
 interface LeftSidebarProps {
   blueprintId: string;
@@ -72,6 +39,33 @@ function getStatusColor(status: AgentStatus): string {
 
 function statusBadge(status: AgentStatus) {
   return status.toLowerCase().replace(/\s+/g, " ");
+}
+
+function buildGeneratedFileTree(
+  blueprintId: string,
+  documents: BlueprintDocument[],
+): FileNode[] {
+  if (documents.length === 0) {
+    return [];
+  }
+
+  return [
+    {
+      id: "generated",
+      name: "generated",
+      type: "folder",
+      isOpen: true,
+      children: documents
+        .slice()
+        .sort((left, right) => left.filename.localeCompare(right.filename))
+        .map((document) => ({
+          id: document.id,
+          href: `/blueprint/${blueprintId}/export`,
+          name: document.filename,
+          type: "file" as const,
+        })),
+    },
+  ];
 }
 
 interface FileTreeNodeProps {
@@ -100,24 +94,16 @@ function FileTreeNode({ node, level, onToggle }: FileTreeNodeProps) {
             )}
             aria-label={node.isOpen ? "Collapse folder" : "Expand folder"}
           />
-          {node.isOpen ? (
-            <FolderOpen
-              size={16}
-              className="shrink-0 text-[var(--text-muted)]"
-              aria-label="Open folder"
-            />
-          ) : (
-            <Folder
-              size={16}
-              className="shrink-0 text-[var(--text-muted)]"
-              aria-label="Closed folder"
-            />
-          )}
+          <FolderOpen
+            size={16}
+            className="shrink-0 text-[var(--text-muted)]"
+            aria-label="Folder"
+          />
           <span className="font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)]">
             {node.name}
           </span>
         </button>
-        {node.isOpen && node.children && (
+        {node.isOpen && node.children ? (
           <div>
             {node.children.map((child) => (
               <FileTreeNode
@@ -128,26 +114,43 @@ function FileTreeNode({ node, level, onToggle }: FileTreeNodeProps) {
               />
             ))}
           </div>
-        )}
+        ) : null}
       </div>
     );
   }
 
-  return (
-    <button
-      type="button"
-      className="flex w-full items-center gap-2 py-1 pr-2 text-left transition hover:bg-[rgba(17,17,17,0.04)]"
-      style={{ paddingLeft: paddingLeft + 12 }}
-    >
+  const content = (
+    <>
       <File
         size={16}
         className="shrink-0 text-[var(--text-muted)]"
         aria-label="File"
       />
-      <span className="font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)]">
+      <span className="truncate font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)]">
         {node.name}
       </span>
-    </button>
+    </>
+  );
+
+  if (node.href) {
+    return (
+      <Link
+        href={node.href}
+        className="flex w-full items-center gap-2 py-1 pr-2 text-left transition hover:bg-[rgba(17,17,17,0.04)]"
+        style={{ paddingLeft: paddingLeft + 12 }}
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      className="flex w-full items-center gap-2 py-1 pr-2 text-left"
+      style={{ paddingLeft: paddingLeft + 12 }}
+    >
+      {content}
+    </div>
   );
 }
 
@@ -157,22 +160,30 @@ export function LeftSidebar({
   agentStatuses,
 }: LeftSidebarProps) {
   const [activeTab, setActiveTab] = React.useState<TabValue>("agents");
-  const [fileTree, setFileTree] = React.useState<FileNode[]>(defaultFileTree);
+  const [fileTree, setFileTree] = React.useState<FileNode[]>(() =>
+    buildGeneratedFileTree(blueprintId, documents),
+  );
 
-  const handleToggleFolder = (nodeId: string) => {
-    const toggleNode = (nodes: FileNode[]): FileNode[] => {
-      return nodes.map((node) => {
+  React.useEffect(() => {
+    setFileTree(buildGeneratedFileTree(blueprintId, documents));
+  }, [blueprintId, documents]);
+
+  const handleToggleFolder = React.useCallback((nodeId: string) => {
+    const toggleNode = (nodes: FileNode[]): FileNode[] =>
+      nodes.map((node) => {
         if (node.id === nodeId) {
           return { ...node, isOpen: !node.isOpen };
         }
+
         if (node.children) {
           return { ...node, children: toggleNode(node.children) };
         }
+
         return node;
       });
-    };
-    setFileTree(toggleNode(fileTree));
-  };
+
+    setFileTree((currentTree) => toggleNode(currentTree));
+  }, []);
 
   return (
     <aside className="flex h-full w-[240px] flex-col border-r-2 border-[var(--border-strong)] bg-[var(--bg-primary)]">
@@ -291,41 +302,27 @@ export function LeftSidebar({
             </div>
 
             <div className="mt-2">
-              {fileTree.map((node) => (
-                <FileTreeNode
-                  key={node.id}
-                  node={node}
-                  level={0}
-                  onToggle={handleToggleFolder}
-                />
-              ))}
-            </div>
-
-            {documents.length > 0 && (
-              <div className="mt-4 border-t border-[var(--border-subtle)] pt-2">
-                <p className="px-4 font-[family-name:var(--font-ibm-mono)] text-[10px] uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                  Generated Documents
-                </p>
-                <div className="mt-2 grid gap-1 px-2">
-                  {documents.map((document) => (
-                    <Link
-                      className="flex items-center gap-2 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-2 transition hover:border-[var(--accent)]"
-                      href={`/blueprint/${blueprintId}/export`}
-                      key={document.id}
-                    >
-                      <File
-                        size={16}
-                        className="shrink-0 text-[var(--text-muted)]"
-                        aria-label="File"
-                      />
-                      <span className="truncate font-[family-name:var(--font-ibm-mono)] text-[13px] text-[var(--text-primary)]">
-                        {document.filename}
-                      </span>
-                    </Link>
-                  ))}
+              {fileTree.length > 0 ? (
+                fileTree.map((node) => (
+                  <FileTreeNode
+                    key={node.id}
+                    node={node}
+                    level={0}
+                    onToggle={handleToggleFolder}
+                  />
+                ))
+              ) : (
+                <div className="px-4 py-3">
+                  <p className="font-[family-name:var(--font-barlow)] text-[13px] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                    No generated files yet
+                  </p>
+                  <p className="mt-2 font-[family-name:var(--font-ibm-mono)] text-[11px] leading-5 text-[var(--text-muted)]">
+                    PRD.md will appear here after document generation. Future
+                    outputs like images can be listed here too.
+                  </p>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
       </div>
