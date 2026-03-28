@@ -84,7 +84,6 @@ export async function POST(
   const contentResult = await generateBlueprintDocument({
     blueprint: workspace.blueprint,
     messages: workspace.messages,
-    agentRuns: workspace.agentRuns,
   });
 
   if (Result.isError(contentResult)) {
