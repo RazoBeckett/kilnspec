@@ -1,14 +1,17 @@
 import {
   Agent,
   type AgentInputItem,
+  type AgentOutputType,
   assistant,
-  defineOutputGuardrail,
   handoff,
   ModelBehaviorError,
+  type NonStreamRunOptions,
   OpenAIChatCompletionsModel,
   OutputGuardrailTripwireTriggered,
+  RunState,
   run,
   type Session,
+  tool,
   user,
   withTrace,
 } from "@openai/agents";
@@ -103,10 +106,91 @@ const executionSchema = z.object({
   assistantMessage: z.string().min(24),
 });
 
+const choiceCardSchema = z.object({
+  type: z.literal("ChoiceCard"),
+  props: z.object({
+    question: z.string(),
+    options: z.array(
+      z.object({
+        label: z.string(),
+        value: z.string(),
+        description: z.string(),
+      }),
+    ),
+  }),
+});
+
+const formCardSchema = z.object({
+  type: z.literal("FormCard"),
+  props: z.object({
+    question: z.string(),
+    fields: z.array(
+      z.object({
+        id: z.string(),
+        label: z.string(),
+        type: z.enum(["text", "number"]),
+        required: z.boolean().optional(),
+        length: z.number().optional(),
+        placeholder: z.string().optional(),
+      }),
+    ),
+  }),
+});
+
+const confirmCardSchema = z.object({
+  type: z.literal("ConfirmCard"),
+  props: z.object({
+    message: z.string(),
+    confirmLabel: z.string(),
+    cancelLabel: z.string(),
+  }),
+});
+
+const agentStatusCardSchema = z.object({
+  type: z.literal("AgentStatusCard"),
+  props: z.object({
+    agentName: z.string(),
+    status: z.enum(["idle", "running", "complete", "needs-input"]),
+    message: z.string(),
+  }),
+});
+
+const summaryCardSchema = z.object({
+  type: z.literal("SummaryCard"),
+  props: z.object({
+    title: z.string(),
+    sections: z.array(
+      z.object({
+        label: z.string(),
+        value: z.string(),
+      }),
+    ),
+  }),
+});
+
+const uiSpecSchema = z.union([
+  choiceCardSchema,
+  formCardSchema,
+  confirmCardSchema,
+  summaryCardSchema,
+  agentStatusCardSchema,
+]);
+
+const interactionToolInputSchema = z.object({
+  agentIndex: z.number().int().min(1).max(4),
+  assistantMessage: z.string(),
+  uiSpec: uiSpecSchema,
+});
+
 type FeasibilityOutput = z.infer<typeof feasibilitySchema>;
 type ArchitectureOutput = z.infer<typeof architectureSchema>;
 type RiskOutput = z.infer<typeof riskSchema>;
 type ExecutionOutput = z.infer<typeof executionSchema>;
+type SpecialistSchema =
+  | typeof feasibilitySchema
+  | typeof architectureSchema
+  | typeof riskSchema
+  | typeof executionSchema;
 type SpecialistOutput =
   | FeasibilityOutput
   | ArchitectureOutput
@@ -140,6 +224,10 @@ interface WorkflowStep {
   uiSpec?: UiSpec;
 }
 
+interface InteractionContext {
+  pendingUserInputs?: Record<string, string>;
+}
+
 const FEASIBILITY_INSTRUCTIONS =
   "You are the Feasibility Analyst for KilnSpec. Be direct and specific. Ask only for the minimum missing information needed to move the blueprint forward.";
 const ARCHITECTURE_INSTRUCTIONS =
@@ -164,6 +252,7 @@ const ORCHESTRATOR_INSTRUCTIONS = [
 ].join("\n");
 
 const SESSION_KEY_PREFIX = "kilnspec:blueprint:session";
+const INTERACTION_KEY_PREFIX = "kilnspec:blueprint:interaction";
 const SPECIALIST_AGENT_NAMES = {
   feasibility: "Feasibility Analyst",
   architecture: "Architecture Planner",
@@ -234,6 +323,10 @@ function getModel(blueprint: Blueprint) {
   );
 }
 
+function getInteractionStateKey(blueprintId: string) {
+  return `${INTERACTION_KEY_PREFIX}:${blueprintId}`;
+}
+
 function getProvider(blueprint: Blueprint): ProviderId {
   return getProviderFromModel(blueprint.modelName);
 }
@@ -288,13 +381,13 @@ function getModelForBlueprint(blueprint: Blueprint) {
   return createModel(provider, modelName);
 }
 
-function createStructuredOutputGuardrail<TSchema extends z.ZodTypeAny>(
+function createStructuredOutputGuardrail(
   name: string,
-  schema: TSchema,
+  schema: SpecialistSchema,
 ) {
-  return defineOutputGuardrail<TSchema>({
+  return {
     name,
-    async execute({ agentOutput }) {
+    async execute({ agentOutput }: { agentOutput: unknown }) {
       const result = schema.safeParse(agentOutput);
 
       if (!result.success) {
@@ -312,7 +405,7 @@ function createStructuredOutputGuardrail<TSchema extends z.ZodTypeAny>(
         outputInfo: null,
       };
     },
-  });
+  };
 }
 
 function buildFeasibilityFields(
@@ -349,18 +442,23 @@ function getCompletedAgentCount(agentRuns: AgentRun[]) {
 }
 
 function toSessionSeedItems(messages: BlueprintMessage[]) {
-  return messages.flatMap((message) => {
+  const items: AgentInputItem[] = [];
+
+  for (const message of messages) {
     const content = message.content.trim();
     if (!content) {
-      return [];
+      continue;
     }
 
     if (message.role === "user") {
-      return [user(content)];
+      items.push(user(content) as AgentInputItem);
+      continue;
     }
 
-    return [assistant(content)];
-  });
+    items.push(assistant(content) as AgentInputItem);
+  }
+
+  return items;
 }
 
 function createBlueprintSession(
@@ -368,6 +466,58 @@ function createBlueprintSession(
   seedMessages: BlueprintMessage[],
 ) {
   return new BlueprintSession(blueprintId, toSessionSeedItems(seedMessages));
+}
+
+function createInteractionAgent(model: OpenAIChatCompletionsModel) {
+  const collectBlueprintInput = tool<
+    typeof interactionToolInputSchema,
+    InteractionContext,
+    string
+  >({
+    name: "collect_blueprint_input",
+    description:
+      "Pause and wait for the user's response to the provided KilnSpec UI card. Use it exactly once when user input is required.",
+    parameters: interactionToolInputSchema,
+    needsApproval: async (runContext, _input, callId) => {
+      if (!callId) {
+        return true;
+      }
+
+      const interactionContext = runContext.context as InteractionContext;
+      return !interactionContext.pendingUserInputs?.[callId];
+    },
+    execute: (input, context, details) => {
+      const rawToolCall = details?.toolCall;
+      const callId =
+        rawToolCall && "callId" in rawToolCall ? rawToolCall.callId : undefined;
+      const interactionContext = context?.context as
+        | InteractionContext
+        | undefined;
+      const response = callId
+        ? interactionContext?.pendingUserInputs?.[callId]
+        : undefined;
+
+      if (!response) {
+        throw new Error(
+          `No human response was provided for interaction ${input.agentIndex}.`,
+        );
+      }
+
+      return response;
+    },
+  });
+
+  return new Agent<InteractionContext>({
+    name: "KilnSpec Interaction Agent",
+    instructions: [
+      "You are KilnSpec's interaction bridge.",
+      "Call collect_blueprint_input exactly once using the exact payload the user gives you.",
+      "Do not answer directly, summarize, or transform the payload.",
+    ].join("\n"),
+    model,
+    tools: [collectBlueprintInput],
+    toolUseBehavior: "stop_on_first_tool",
+  });
 }
 
 function buildWorkflowStep(
@@ -615,6 +765,24 @@ function createBlueprintAgents(model: OpenAIChatCompletionsModel) {
   };
 }
 
+async function storePausedInteractionState({
+  blueprintId,
+  serializedState,
+}: {
+  blueprintId: string;
+  serializedState: string;
+}) {
+  await valkey.set(getInteractionStateKey(blueprintId), serializedState);
+}
+
+async function loadPausedInteractionState(blueprintId: string) {
+  return valkey.get(getInteractionStateKey(blueprintId));
+}
+
+async function clearPausedInteractionState(blueprintId: string) {
+  await valkey.del(getInteractionStateKey(blueprintId));
+}
+
 function isRetryableStructuredOutputError(error: unknown) {
   return (
     error instanceof OutputGuardrailTripwireTriggered ||
@@ -622,8 +790,8 @@ function isRetryableStructuredOutputError(error: unknown) {
   );
 }
 
-async function runWithRetries<TAgent extends Agent<unknown, unknown>>(
-  agent: TAgent,
+async function runWithRetries(
+  agent: Agent<unknown, AgentOutputType>,
   input: string,
   options: {
     session: Session;
@@ -650,6 +818,128 @@ async function runWithRetries<TAgent extends Agent<unknown, unknown>>(
   }
 
   throw new Error("Agent retry loop exited unexpectedly.");
+}
+
+export async function prepareBlueprintInteraction({
+  blueprint,
+  step,
+}: {
+  blueprint: Blueprint;
+  step: WorkflowStep;
+}) {
+  if (!step.uiSpec) {
+    await clearPausedInteractionState(blueprint.id);
+    return Result.ok(false);
+  }
+
+  try {
+    const model = getModelForBlueprint(blueprint);
+    const interactionAgent = createInteractionAgent(model);
+    const interactionPayload = JSON.stringify({
+      agentIndex: step.agentIndex,
+      assistantMessage: step.assistantMessage,
+      uiSpec: step.uiSpec,
+    });
+    const result = await withTrace(
+      `blueprint-${blueprint.id}-interaction-${step.agentIndex}`,
+      () =>
+        run(interactionAgent, interactionPayload, {
+          maxTurns: 2,
+        } satisfies NonStreamRunOptions<
+          InteractionContext,
+          typeof interactionAgent
+        >),
+    );
+
+    if (!result.interruptions.length) {
+      throw new Error("Interaction agent did not pause for user input.");
+    }
+
+    await storePausedInteractionState({
+      blueprintId: blueprint.id,
+      serializedState: result.state.toString(),
+    });
+
+    return Result.ok(true);
+  } catch (cause: unknown) {
+    console.error(
+      "[KilnSpec Interaction Agent] Failed to prepare pause:",
+      cause,
+    );
+    return Result.err(
+      new AgentExecutionError({
+        message: "KilnSpec Interaction Agent failed to prepare user input.",
+        cause,
+      }),
+    );
+  }
+}
+
+export async function resumeBlueprintInteraction({
+  blueprint,
+  userInput,
+}: {
+  blueprint: Blueprint;
+  userInput: string;
+}) {
+  const serializedState = await loadPausedInteractionState(blueprint.id);
+
+  if (!serializedState) {
+    return Result.ok(userInput);
+  }
+
+  try {
+    const model = getModelForBlueprint(blueprint);
+    const interactionAgent = createInteractionAgent(model);
+    const state = await RunState.fromString(interactionAgent, serializedState);
+    const [interruption] = state.getInterruptions();
+
+    const callId =
+      interruption?.rawItem && "callId" in interruption.rawItem
+        ? interruption.rawItem.callId
+        : undefined;
+
+    if (!callId) {
+      throw new Error("Stored interaction state was missing a resumable call.");
+    }
+
+    state.approve(interruption);
+
+    const result = await withTrace(
+      `blueprint-${blueprint.id}-interaction-resume`,
+      () =>
+        run(interactionAgent, state, {
+          context: {
+            pendingUserInputs: {
+              [callId]: userInput,
+            },
+          },
+          maxTurns: 2,
+        } satisfies NonStreamRunOptions<
+          InteractionContext,
+          typeof interactionAgent
+        >),
+    );
+
+    await clearPausedInteractionState(blueprint.id);
+
+    const finalOutput =
+      typeof result.finalOutput === "string" ? result.finalOutput : userInput;
+
+    return Result.ok(finalOutput);
+  } catch (cause: unknown) {
+    console.error(
+      "[KilnSpec Interaction Agent] Failed to resume pause:",
+      cause,
+    );
+    await clearPausedInteractionState(blueprint.id);
+    return Result.err(
+      new AgentExecutionError({
+        message: "KilnSpec Interaction Agent failed to resume user input.",
+        cause,
+      }),
+    );
+  }
 }
 
 async function runTextAgent({
@@ -727,11 +1017,15 @@ export async function runBlueprintOrchestrator({
     const model = getModelForBlueprint(blueprint);
     const session = createBlueprintSession(blueprint.id, seedMessages);
     const { orchestrator } = createBlueprintAgents(model);
-    const result = await runWithRetries(orchestrator, userInput, {
-      session,
-      maxTurns: 20,
-      traceName: `blueprint-${blueprint.id}`,
-    });
+    const result = await runWithRetries(
+      orchestrator as Agent<unknown, AgentOutputType>,
+      userInput,
+      {
+        session,
+        maxTurns: 20,
+        traceName: `blueprint-${blueprint.id}`,
+      },
+    );
 
     if (!result.lastAgent?.name || !result.finalOutput) {
       throw new Error("The orchestrator produced no specialist output.");
@@ -746,7 +1040,10 @@ export async function runBlueprintOrchestrator({
       );
     }
 
-    return buildWorkflowStep(result.lastAgent.name, result.finalOutput);
+    return buildWorkflowStep(
+      result.lastAgent.name,
+      result.finalOutput as SpecialistOutput,
+    );
   } catch (cause: unknown) {
     console.error("[KilnSpec Orchestrator] Agent execution failed:", cause);
     return Result.err(
