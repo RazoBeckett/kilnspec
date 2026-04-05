@@ -6,11 +6,11 @@ import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
 import { blueprints, documents } from "@/db/schema";
 import { splitDocumentSections } from "@/lib/blueprint-engine";
+import { getSessionFromHeaders } from "@/lib/session";
 import {
   buildBlueprintAiErrorMessage,
   generateBlueprintDocument,
-} from "@/lib/openai-blueprint";
-import { getSessionFromHeaders } from "@/lib/session";
+} from "@/mastra";
 
 class UnauthorizedError extends TaggedError("UnauthorizedError")<{
   message: string;
@@ -86,14 +86,14 @@ export async function POST(
     messages: workspace.messages,
   });
 
-  if (Result.isError(contentResult)) {
+  if (!contentResult.ok) {
     return Response.json(
       { error: buildBlueprintAiErrorMessage(contentResult.error) },
       { status: 500 },
     );
   }
 
-  const sections = splitDocumentSections(contentResult.value);
+  const sections = splitDocumentSections(contentResult.content);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {

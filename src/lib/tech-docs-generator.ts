@@ -1,9 +1,9 @@
-import { Agent, run } from "@openai/agents";
+import { Agent } from "@mastra/core/agent";
 import { Result, TaggedError } from "better-result";
-import OpenAI from "openai";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
 import { valkey } from "@/lib/valkey";
+import { getModelId } from "@/mastra/models";
 
 class TechDocsGenerationError extends TaggedError("TechDocsGenerationError")<{
   message: string;
@@ -60,27 +60,15 @@ function getTechDocsContextKey(blueprintId: string) {
   return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
 }
 
-function getOpenAIClient(blueprint: Blueprint) {
-  if (getProviderFromModel(blueprint.modelName) === "groq") {
-    const client = new OpenAI({
-      baseURL: "https://api.groq.com/openai/v1",
-      apiKey: process.env.GROQ_API_KEY || "",
-    });
-    return client;
-  }
-
-  const client = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY || "",
-  });
-  return client;
-}
-
-function createTechDocsAgent(docType: TechDocType) {
+function createTechDocsAgent(docType: TechDocType, blueprint: Blueprint) {
+  const provider = getProviderFromModel(blueprint.modelName);
   return new Agent({
+    id: `tech-docs-${docType}-generator`,
     name: `Tech Docs ${docType} Generator`,
     instructions: [TECH_DOC_SYSTEM_PROMPT, TECH_DOC_INSTRUCTIONS[docType]].join(
       "\n\n",
     ),
+    model: getModelId(provider, blueprint.modelName),
   });
 }
 
@@ -89,8 +77,7 @@ async function generateSingleDoc(
   docType: TechDocType,
   context: string,
 ): Promise<Result<string, TechDocsGenerationError>> {
-  const _client = getOpenAIClient(blueprint);
-  const agent = createTechDocsAgent(docType);
+  const agent = createTechDocsAgent(docType, blueprint);
 
   const prompt = `Based on the following PRD content, architecture plan, and execution roadmap, generate the ${TECH_DOC_LABELS[docType]}:
 
@@ -99,12 +86,11 @@ ${context}
 Generate the ${TECH_DOC_LABELS[docType]} now. Return the complete markdown document with no preamble.`;
 
   try {
-    const result = await run(agent, prompt, {
-      maxTurns: 5,
+    const result = await agent.generate(prompt, {
+      maxSteps: 5,
     });
 
-    const output =
-      typeof result.finalOutput === "string" ? result.finalOutput.trim() : "";
+    const output = result.text?.trim() ?? "";
 
     if (!output) {
       return Result.err(

@@ -1,9 +1,9 @@
-import { Agent, run } from "@openai/agents";
+import { Agent } from "@mastra/core/agent";
 import { Result, TaggedError } from "better-result";
-import OpenAI from "openai";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
 import { valkey } from "@/lib/valkey";
+import { getModelId } from "@/mastra/models";
 
 class UMLGenerationError extends TaggedError("UMLGenerationError")<{
   message: string;
@@ -69,27 +69,15 @@ function getUMLContextKey(blueprintId: string) {
   return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
 }
 
-function getOpenAIClient(blueprint: Blueprint) {
-  if (getProviderFromModel(blueprint.modelName) === "groq") {
-    const client = new OpenAI({
-      baseURL: "https://api.groq.com/openai/v1",
-      apiKey: process.env.GROQ_API_KEY || "",
-    });
-    return client;
-  }
-
-  const client = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY || "",
-  });
-  return client;
-}
-
-function createUMLAgent(diagramType: UMLDiagramType) {
+function createUMLAgent(diagramType: UMLDiagramType, blueprint: Blueprint) {
+  const provider = getProviderFromModel(blueprint.modelName);
   return new Agent({
+    id: `uml-${diagramType}-generator`,
     name: `UML ${diagramType} Generator`,
     instructions: [UML_SYSTEM_PROMPT, UML_INSTRUCTIONS[diagramType]].join(
       "\n\n",
     ),
+    model: getModelId(provider, blueprint.modelName),
   });
 }
 
@@ -98,8 +86,7 @@ async function generateSingleDiagram(
   diagramType: UMLDiagramType,
   context: string,
 ): Promise<Result<string, UMLGenerationError>> {
-  const _client = getOpenAIClient(blueprint);
-  const agent = createUMLAgent(diagramType);
+  const agent = createUMLAgent(diagramType, blueprint);
 
   const prompt = `Based on the following architecture and execution context, generate a Mermaid ${UML_DIAGRAM_LABELS[diagramType]}:
 
@@ -108,12 +95,11 @@ ${context}
 Generate the diagram now. Return ONLY the mermaid code block.`;
 
   try {
-    const result = await run(agent, prompt, {
-      maxTurns: 5,
+    const result = await agent.generate(prompt, {
+      maxSteps: 5,
     });
 
-    const output =
-      typeof result.finalOutput === "string" ? result.finalOutput.trim() : "";
+    const output = result.text?.trim() ?? "";
 
     if (!output) {
       return Result.err(

@@ -1,6 +1,5 @@
 "use server";
 
-import { Result } from "better-result";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -13,13 +12,13 @@ import {
   normalizeModelName,
 } from "@/lib/blueprint";
 import { deriveBlueprintTitle } from "@/lib/blueprint-engine";
+import { requireSession } from "@/lib/session";
 import {
   buildBlueprintAiErrorMessage,
   prepareBlueprintInteraction,
   resumeBlueprintInteraction,
   runBlueprintOrchestrator,
-} from "@/lib/openai-blueprint";
-import { requireSession } from "@/lib/session";
+} from "@/mastra";
 
 function normalizeField(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
@@ -154,9 +153,9 @@ export async function submitBlueprintMessageAction(
     userInput: normalizedContent,
   });
 
-  const orchestratorInput = Result.isError(resumedInput)
-    ? normalizedContent
-    : resumedInput.value;
+  const orchestratorInput = resumedInput.ok
+    ? resumedInput.input
+    : normalizedContent;
 
   const nextStep = await runBlueprintOrchestrator({
     blueprint: refreshedWorkspace.blueprint,
@@ -165,7 +164,7 @@ export async function submitBlueprintMessageAction(
     userInput: orchestratorInput,
   });
 
-  if (Result.isError(nextStep)) {
+  if (!nextStep.ok) {
     await db.insert(messages).values({
       blueprintId,
       role: "assistant",
@@ -173,17 +172,17 @@ export async function submitBlueprintMessageAction(
     });
   } else {
     const existingRuns = refreshedWorkspace.agentRuns.filter(
-      (run) => run.agentIndex === nextStep.value.agentIndex,
+      (run) => run.agentIndex === nextStep.step.agentIndex,
     );
 
     await db.insert(agentRuns).values({
       blueprintId,
-      agentIndex: nextStep.value.agentIndex,
+      agentIndex: nextStep.step.agentIndex,
       runNumber: existingRuns.length + 1,
       inputContext: {
         latestUserInput: normalizedContent,
       },
-      output: nextStep.value.runOutput,
+      output: nextStep.step.runOutput,
       status: "complete",
     });
 
@@ -191,21 +190,21 @@ export async function submitBlueprintMessageAction(
       {
         blueprintId,
         role: "agent_output",
-        content: nextStep.value.agentMessage,
-        agentIndex: nextStep.value.agentIndex,
+        content: nextStep.step.agentMessage,
+        agentIndex: nextStep.step.agentIndex,
       },
       {
         blueprintId,
         role: "assistant",
-        content: nextStep.value.assistantMessage,
-        uiSpec: nextStep.value.uiSpec ?? null,
-        agentIndex: nextStep.value.agentIndex,
+        content: nextStep.step.assistantMessage,
+        uiSpec: nextStep.step.uiSpec ?? null,
+        agentIndex: nextStep.step.agentIndex,
       },
     ]);
 
     void prepareBlueprintInteraction({
       blueprint: refreshedWorkspace.blueprint,
-      step: nextStep.value,
+      step: nextStep.step,
     });
   }
 
