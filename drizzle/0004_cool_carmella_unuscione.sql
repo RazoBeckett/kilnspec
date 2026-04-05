@@ -1,0 +1,1 @@
+ALTER TABLE "documents" ADD COLUMN "doc_type" text DEFAULT 'prd' NOT NULL;

@@ -15,10 +15,13 @@
     "db:check": "tsx src/db/healthcheck.ts"
   },
   "dependencies": {
+    "@ai-sdk/groq": "^3.0.33",
+    "@ai-sdk/openai": "^3.0.50",
     "@base-ui/react": "^1.2.0",
     "@better-auth/redis-storage": "^1.5.4",
-    "@openai/agents": "^0.6.0",
+    "@mastra/core": "^1.22.0",
     "@tanstack/react-query": "^5.90.21",
+    "ai": "^6.0.146",
     "better-auth": "^1.5.4",
     "better-result": "^2.7.0",
     "class-variance-authority": "^0.7.1",
