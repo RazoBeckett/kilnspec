@@ -7,7 +7,7 @@
 ## ✅ Completed
 
 ### Core Infrastructure
-- **Database Schema** — ~90% match. Missing `doc_type` field on `documents` table
+- **Database Schema** — ✅ Complete. `doc_type` field added to `documents` table
 - **Auth** — Better Auth + Valkey, email/password + Google OAuth, session persistence
 - **Database Queries** — Full CRUD for blueprints, messages, agent_runs, documents
 
@@ -102,7 +102,7 @@ Not implemented. Agents do not re-run when user changes decisions.
 
 | # | Task | Status |
 |---|------|--------|
-| 1 | DB schema + migrations | ✅ ~90% |
+| 1 | DB schema + migrations | ✅ Complete |
 | 2 | Auth pages | ✅ |
 | 3 | Dashboard | ✅ |
 | 4 | Blueprint new page | ✅ |
@@ -114,7 +114,7 @@ Not implemented. Agents do not re-run when user changes decisions.
 | 10 | Agent status indicators | ⚠️ Partial |
 | 11 | Context manager + injection | ❌ |
 | 12 | PRD streaming | ✅ |
-| 13 | Document save + list | ⚠️ Partial (missing doc_type) |
+| 13 | Document save + list | ✅ (doc_type added) |
 | 14 | UML diagrams | ❌ |
 | 15 | Tech docs | ❌ |
 | 16 | AI prompts | ❌ |
