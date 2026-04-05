@@ -15,7 +15,9 @@ import {
 import { deriveBlueprintTitle } from "@/lib/blueprint-engine";
 import {
   buildBlueprintAiErrorMessage,
-  runNextBlueprintStage,
+  prepareBlueprintInteraction,
+  resumeBlueprintInteraction,
+  runBlueprintOrchestrator,
 } from "@/lib/openai-blueprint";
 import { requireSession } from "@/lib/session";
 
@@ -147,10 +149,20 @@ export async function submitBlueprintMessageAction(
     throw new Error("Blueprint not found after update.");
   }
 
-  const nextStep = await runNextBlueprintStage({
+  const resumedInput = await resumeBlueprintInteraction({
     blueprint: refreshedWorkspace.blueprint,
-    messages: refreshedWorkspace.messages,
+    userInput: normalizedContent,
+  });
+
+  const orchestratorInput = Result.isError(resumedInput)
+    ? normalizedContent
+    : resumedInput.value;
+
+  const nextStep = await runBlueprintOrchestrator({
+    blueprint: refreshedWorkspace.blueprint,
+    seedMessages: refreshedWorkspace.messages.slice(0, -1),
     agentRuns: refreshedWorkspace.agentRuns,
+    userInput: orchestratorInput,
   });
 
   if (Result.isError(nextStep)) {
@@ -190,6 +202,11 @@ export async function submitBlueprintMessageAction(
         agentIndex: nextStep.value.agentIndex,
       },
     ]);
+
+    void prepareBlueprintInteraction({
+      blueprint: refreshedWorkspace.blueprint,
+      step: nextStep.value,
+    });
   }
 
   await db

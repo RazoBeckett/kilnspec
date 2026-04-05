@@ -56,13 +56,23 @@ function deriveAgentStatuses(
   return Object.fromEntries(
     AGENTS.map((agent) => {
       if (pendingAgentIndex === agent.index) {
-        return [agent.index, "Running"];
+        return [agent.index, "running"];
       }
 
-      const hasRun = runs.some((run) => run.agentIndex === agent.index);
+      const agentRuns = runs.filter((run) => run.agentIndex === agent.index);
+      const hasRun = agentRuns.length > 0;
 
       if (!hasRun) {
-        return [agent.index, "Idle"];
+        return [agent.index, "idle"];
+      }
+
+      const latestRun = agentRuns[agentRuns.length - 1];
+      if (latestRun.status === "failed") {
+        return [agent.index, "failed"];
+      }
+
+      if (latestRun.status === "running") {
+        return [agent.index, "running"];
       }
 
       const latestAssistantMessage = [...messages]
@@ -83,7 +93,7 @@ function deriveAgentStatuses(
           new Date(latestAssistantMessage.createdAt).getTime() >
             new Date(latestUserMessage.createdAt).getTime());
 
-      return [agent.index, awaitingInput ? "Needs Input" : "Complete"];
+      return [agent.index, awaitingInput ? "needs-input" : "complete"];
     }),
   );
 }
