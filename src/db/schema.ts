@@ -79,6 +79,15 @@ export const agentRuns = pgTable(
   ],
 );
 
+export const documentTypes = [
+  "prd",
+  "tech_doc",
+  "uml",
+  "agent_prompt",
+] as const;
+
+export type DocumentType = (typeof documentTypes)[number];
+
 export const documents = pgTable(
   "documents",
   {
@@ -87,6 +96,7 @@ export const documents = pgTable(
       .notNull()
       .references(() => blueprints.id, { onDelete: "cascade" }),
     filename: text("filename").notNull().default("PRD.md"),
+    docType: text("doc_type").$type<DocumentType>().notNull().default("prd"),
     content: text("content").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

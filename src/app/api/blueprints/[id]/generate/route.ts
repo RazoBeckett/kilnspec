@@ -112,6 +112,7 @@ export async function POST(
             await db
               .update(documents)
               .set({
+                docType: "prd",
                 content: fullContent.trim(),
                 updatedAt: new Date(),
               })
@@ -120,6 +121,7 @@ export async function POST(
             await db.insert(documents).values({
               blueprintId: workspace.blueprint.id,
               filename: "PRD.md",
+              docType: "prd",
               content: fullContent.trim(),
             });
           }
