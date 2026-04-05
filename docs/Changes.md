@@ -69,6 +69,7 @@ Not implemented. Agents do not re-run when user changes decisions.
 ### 5. AgentStatusCard Emission
 - Agents never emit AgentStatusCard
 - Status tracking is client-side via `deriveAgentStatuses()` in workspace.tsx
+- Decision tracker infrastructure implemented for re-invocation rule
 
 ### 6. Error States (PRD Section 17)
 | Error | Status |
@@ -112,12 +113,12 @@ Not implemented. Agents do not re-run when user changes decisions.
 | 8 | 4 specialist agents | ✅ |
 | 9 | All 5 components | ✅ |
 | 10 | Agent status indicators | ⚠️ Partial |
-| 11 | Context manager + injection | ❌ |
+| 11 | Context manager + injection | ✅ (framework implemented) |
 | 12 | PRD streaming | ✅ |
 | 13 | Document save + list | ✅ (doc_type added) |
-| 14 | UML diagrams | ❌ |
-| 15 | Tech docs | ❌ |
-| 16 | AI prompts | ❌ |
+| 14 | UML diagrams | ✅ (generator implemented, needs API route) |
+| 15 | Tech docs | ✅ (generator implemented, needs API route) |
+| 16 | AI prompts | ✅ (generator implemented, needs API route) |
 | 17 | Export MD + PDF | ⚠️ MD only |
 | 18 | Model selector wired | ✅ |
 | 19 | Error states + retry | ⚠️ Partial |
