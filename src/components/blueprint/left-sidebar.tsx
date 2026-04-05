@@ -26,19 +26,21 @@ type TabValue = "agents" | "files";
 
 function getStatusColor(status: AgentStatus): string {
   switch (status) {
-    case "Running":
+    case "running":
       return "var(--status-running)";
-    case "Complete":
+    case "complete":
       return "var(--status-complete)";
-    case "Needs Input":
+    case "needs-input":
       return "var(--status-needs-input)";
+    case "failed":
+      return "var(--status-running)";
     default:
       return "var(--status-idle)";
   }
 }
 
-function statusBadge(status: AgentStatus) {
-  return status.toLowerCase().replace(/\s+/g, " ");
+function statusBadge(status: AgentStatus): string {
+  return status.replace(/-/g, " ");
 }
 
 function buildGeneratedFileTree(
@@ -233,7 +235,7 @@ export function LeftSidebar({
                   className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-3 py-3"
                   key={agent.index}
                   style={
-                    agentStatuses[agent.index] === "Running"
+                    agentStatuses[agent.index] === "running"
                       ? {
                           backgroundColor: "var(--bg-inverted)",
                           borderColor: "var(--accent)",
@@ -243,7 +245,7 @@ export function LeftSidebar({
                 >
                   <div className="flex items-center gap-3">
                     <span
-                      className={`inline-block h-2 w-2 ${agentStatuses[agent.index] === "Running" ? "status-pulse" : ""}`}
+                      className={`inline-block h-2 w-2 ${agentStatuses[agent.index] === "running" ? "status-pulse" : ""}`}
                       style={{
                         backgroundColor: getStatusColor(
                           agentStatuses[agent.index],
@@ -254,7 +256,7 @@ export function LeftSidebar({
                       className="font-[family-name:var(--font-barlow)] text-[13px] font-bold uppercase tracking-[0.04em]"
                       style={{
                         color:
-                          agentStatuses[agent.index] === "Running"
+                          agentStatuses[agent.index] === "running"
                             ? "var(--text-inverted)"
                             : "var(--text-primary)",
                       }}
@@ -267,7 +269,7 @@ export function LeftSidebar({
                       className="font-[family-name:var(--font-ibm-mono)] text-[11px]"
                       style={{
                         color:
-                          agentStatuses[agent.index] === "Running"
+                          agentStatuses[agent.index] === "running"
                             ? "var(--text-inverted)"
                             : "var(--text-muted)",
                       }}
@@ -278,7 +280,7 @@ export function LeftSidebar({
                       className="font-[family-name:var(--font-ibm-mono)] text-[11px] uppercase tracking-[0.04em]"
                       style={{
                         color:
-                          agentStatuses[agent.index] === "Running"
+                          agentStatuses[agent.index] === "running"
                             ? "var(--text-inverted)"
                             : "var(--text-muted)",
                       }}

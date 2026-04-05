@@ -44,7 +44,12 @@ export const AGENTS = [
 ] as const;
 
 export type AgentIndex = (typeof AGENTS)[number]["index"];
-export type AgentStatus = "Idle" | "Running" | "Complete" | "Needs Input";
+export type AgentStatus =
+  | "idle"
+  | "running"
+  | "complete"
+  | "needs-input"
+  | "failed";
 
 export interface ChoiceOption {
   label: string;
