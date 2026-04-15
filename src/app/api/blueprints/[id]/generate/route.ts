@@ -10,7 +10,7 @@ import { getSessionFromHeaders } from "@/lib/session";
 import {
   buildBlueprintAiErrorMessage,
   generateBlueprintDocument,
-} from "@/mastra";
+} from "@/agents/compat";
 
 class UnauthorizedError extends TaggedError("UnauthorizedError")<{
   message: string;

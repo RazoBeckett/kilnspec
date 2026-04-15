@@ -18,7 +18,7 @@ import {
   prepareBlueprintInteraction,
   resumeBlueprintInteraction,
   runBlueprintOrchestrator,
-} from "@/mastra";
+} from "@/agents/compat";
 
 function normalizeField(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
