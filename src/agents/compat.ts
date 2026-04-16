@@ -91,15 +91,15 @@ function resultsToWorkflowStep(
     switch (r.specialistId) {
       case "feasibility": {
         const output = r.output as FeasibilityOutput;
-        return `Feasibility: ${output.rating} complexity`;
+        return `Feasibility: ${output.overall_verdict}`;
       }
       case "architecture": {
         const output = r.output as ArchitectureOutput;
-        return `Architecture: proposed ${output.modules.length} modules`;
+        return `Architecture: proposed ${output.system_components.length} components`;
       }
       case "risk": {
         const output = r.output as RiskOutput;
-        return `Risk: identified ${output.risks.length} risks`;
+        return `Risk: ${output.risk_summary.overall_risk_level} overall (${output.risks.length} risks identified)`;
       }
       case "execution": {
         const output = r.output as ExecutionOutput;
@@ -134,18 +134,24 @@ function buildUiSpecFromResults(
     switch (result.specialistId) {
       case "feasibility": {
         const d = result.output as FeasibilityOutput;
-        if (d.followUpFields && d.followUpFields.length > 0) {
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
           return {
             type: "FormCard",
             props: {
-              question: d.followUpQuestion,
-              fields: d.followUpFields.map((f) => ({
-                id: f.id,
-                label: f.label,
-                placeholder: f.placeholder,
-                required: true,
-                type: "text" as const,
-              })),
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Tell us more...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
             },
           };
         }
@@ -153,12 +159,24 @@ function buildUiSpecFromResults(
       }
       case "architecture": {
         const d = result.output as ArchitectureOutput;
-        if (d.options && d.options.length > 0) {
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
           return {
-            type: "ChoiceCard",
+            type: "FormCard",
             props: {
-              question: d.decisionQuestion,
-              options: d.options,
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Describe your preference or requirement...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
             },
           };
         }
@@ -166,25 +184,53 @@ function buildUiSpecFromResults(
       }
       case "risk": {
         const d = result.output as RiskOutput;
-        return {
-          type: "ConfirmCard",
-          props: {
-            message: d.confirmMessage,
-            confirmLabel: d.confirmLabel,
-            cancelLabel: d.cancelLabel,
-          },
-        };
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
+          return {
+            type: "FormCard",
+            props: {
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Help us understand your context...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
+            },
+          };
+        }
+        break;
       }
       case "execution": {
         const d = result.output as ExecutionOutput;
-        return {
-          type: "ConfirmCard",
-          props: {
-            message: d.confirmMessage,
-            confirmLabel: d.confirmLabel,
-            cancelLabel: d.cancelLabel,
-          },
-        };
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
+          return {
+            type: "FormCard",
+            props: {
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Describe your plans or constraints...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
+            },
+          };
+        }
+        break;
       }
     }
   }

@@ -1,28 +1,32 @@
 import { Agent } from "@mastra/core/agent";
 import type { ZodTypeAny } from "zod";
 import type { AgentRun, Blueprint, BlueprintMessage } from "@/db/schema";
-import type { ChoiceOption, UiSpec } from "@/lib/blueprint";
+import type { UiSpec } from "@/lib/blueprint";
 import { getProviderFromModel, type ProviderId } from "@/lib/blueprint";
 import { type ContextKey, ContextManager } from "@/lib/context-manager";
 import { valkey } from "@/lib/valkey";
 import { getModelId } from "@/mastra/models";
 import {
+  ARCHITECTURE_INSTRUCTIONS,
   type ArchitectureOutput,
   architectureSchema,
   buildArchitectureContext,
 } from "./specialists/architecture-planner";
 import {
   buildExecutionContext,
+  EXECUTION_INSTRUCTIONS,
   type ExecutionOutput,
   executionSchema,
 } from "./specialists/execution-planner";
 import {
   buildFeasibilityContext,
+  FEASIBILITY_INSTRUCTIONS,
   type FeasibilityOutput,
   feasibilitySchema,
 } from "./specialists/feasibility-analyst";
 import {
   buildRiskContext,
+  RISK_INSTRUCTIONS,
   type RiskOutput,
   riskSchema,
 } from "./specialists/risk-analyst";
@@ -39,6 +43,13 @@ interface SpecialistNode {
   schema: ZodTypeAny;
 }
 
+const SPECIALIST_INSTRUCTIONS: Record<SpecialistId, string> = {
+  feasibility: FEASIBILITY_INSTRUCTIONS,
+  architecture: ARCHITECTURE_INSTRUCTIONS,
+  risk: RISK_INSTRUCTIONS,
+  execution: EXECUTION_INSTRUCTIONS,
+};
+
 const SPECIALIST_NODES: Record<SpecialistId, SpecialistNode> = {
   feasibility: {
     id: "feasibility",
@@ -53,11 +64,7 @@ const SPECIALIST_NODES: Record<SpecialistId, SpecialistNode> = {
     id: "architecture",
     toolId: "architecture-planner",
     agentIndex: 2,
-    requires: [
-      "original_idea",
-      "clarified_requirements",
-      "feasibility_analysis",
-    ],
+    requires: ["original_idea"],
     produces: "architecture_plan",
     buildContext: buildArchitectureContext,
     schema: architectureSchema,
@@ -66,7 +73,7 @@ const SPECIALIST_NODES: Record<SpecialistId, SpecialistNode> = {
     id: "risk",
     toolId: "risk-analyst",
     agentIndex: 3,
-    requires: ["original_idea", "feasibility_analysis", "architecture_plan"],
+    requires: ["original_idea"],
     produces: "risk_assessment",
     buildContext: buildRiskContext,
     schema: riskSchema,
@@ -75,12 +82,7 @@ const SPECIALIST_NODES: Record<SpecialistId, SpecialistNode> = {
     id: "execution",
     toolId: "execution-planner",
     agentIndex: 4,
-    requires: [
-      "original_idea",
-      "feasibility_analysis",
-      "architecture_plan",
-      "risk_assessment",
-    ],
+    requires: ["original_idea"],
     produces: "execution_roadmap",
     buildContext: buildExecutionContext,
     schema: executionSchema,
@@ -157,14 +159,6 @@ function formatList(title: string, items: string[]) {
   return `${title}\n${items.map((item) => `- ${item}`).join("\n")}`;
 }
 
-function formatRiskLine({
-  title,
-  likelihood,
-  impact,
-  mitigation,
-}: RiskOutput["risks"][number]) {
-  return `- ${title} | likelihood: ${likelihood} | impact: ${impact} | mitigation: ${mitigation}`;
-}
 
 function toSessionHistoryString(messages: BlueprintMessage[]): string {
   return messages
@@ -246,7 +240,7 @@ async function executeSpecialistParallel(
   const agent = new Agent({
     id: `${node.id}-agent`,
     name: SPECIALIST_AGENT_NAMES[node.id],
-    instructions: `You are the ${SPECIALIST_AGENT_NAMES[node.id]}. Respond with a JSON object matching the required schema.`,
+    instructions: SPECIALIST_INSTRUCTIONS[node.id],
     model: getModelId(provider, blueprint.modelName),
   });
 
@@ -282,44 +276,94 @@ function formatSpecialistOutput(
   switch (id) {
     case "feasibility": {
       const d = data as FeasibilityOutput;
-      return [
-        `Complexity: ${d.rating}`,
+      const techBlockers =
+        d.technical_feasibility.hard_blockers.length > 0
+          ? formatList("Hard blockers", d.technical_feasibility.hard_blockers)
+          : "No hard technical blockers identified.";
+      const parts = [
+        `Overall: ${d.overall_verdict} (confidence: ${d.confidence})`,
         d.summary,
-        formatList("Dependencies", d.dependencies),
-        formatList(
-          "Blockers",
-          d.blockers.length > 0
-            ? d.blockers
-            : ["No hard blockers identified at this stage."],
-        ),
-      ].join("\n\n");
+        `Technical: ${d.technical_feasibility.verdict} | complexity: ${d.technical_feasibility.complexity}`,
+        techBlockers,
+        `Market: ${d.market_feasibility.verdict} | size: ${d.market_feasibility.market_size_estimate}`,
+        `Operational: ${d.operational_feasibility.verdict}`,
+        `Financial: ${d.financial_feasibility.verdict} | MVP cost: ${d.financial_feasibility.mvp_build_cost_range}`,
+      ];
+      if (d.critical_flags.length > 0) {
+        parts.push(formatList("Critical flags", d.critical_flags));
+      }
+      const highUnknowns = d.unknowns.filter(
+        (u) => u.priority === "critical" || u.priority === "high",
+      );
+      if (highUnknowns.length > 0) {
+        parts.push(
+          `Key unknowns:\n${highUnknowns.map((u) => `- [${u.id}] ${u.question}`).join("\n")}`,
+        );
+      }
+      return parts.join("\n\n");
     }
     case "architecture": {
       const d = data as ArchitectureOutput;
+      const stackParts = [
+        `Frontend: ${d.tech_stack.frontend.primary}`,
+        `Backend: ${d.tech_stack.backend.primary}`,
+        `DB: ${d.tech_stack.database_primary.primary}`,
+        `Auth: ${d.tech_stack.authentication.primary}`,
+        `Infra: ${d.tech_stack.infrastructure.primary}`,
+      ];
+      const components = d.system_components
+        .map((c) => `- ${c.name} (${c.type}): ${c.responsibility}`)
+        .join("\n");
       return [
-        d.stackSummary,
-        formatList("Modules", d.modules),
-        formatList("Data entities", d.entities),
+        `System: ${d.system_type} | Pattern: ${d.architecture_pattern.pattern}`,
+        d.summary,
+        `Stack: ${stackParts.join(" | ")}`,
+        `Components:\n${components}`,
+        `Entities:\n${d.data_architecture.primary_entities.map((e) => `- ${e}`).join("\n")}`,
+        `API: ${d.api_design.style} - ${d.api_design.justification}`,
+        `Security: ${d.security.auth_model} | sensitivity: ${d.security.data_sensitivity}`,
       ].join("\n\n");
     }
     case "risk": {
       const d = data as RiskOutput;
-      return [
+      const topRisks = d.risks
+        .filter((r) => d.top_risks.includes(r.id))
+        .map(
+          (r) =>
+            `- [${r.id}] ${r.title} | priority: ${r.priority_level} (${r.priority_score})\n  ${r.description}\n  Mitigation: ${r.mitigation}`,
+        )
+        .join("\n");
+      const parts = [
+        `Overall risk: ${d.risk_summary.overall_risk_level} (confidence: ${d.confidence})`,
         d.summary,
-        "Top risks",
-        d.risks.map((r) => formatRiskLine(r)).join("\n"),
-      ].join("\n\n");
+        `Breakdown: ${d.risk_summary.critical_count} critical, ${d.risk_summary.high_count} high, ${d.risk_summary.medium_count} medium, ${d.risk_summary.low_count} low`,
+        `Biggest concern: ${d.risk_summary.biggest_concern}`,
+        `Top risks:\n${topRisks}`,
+      ];
+      if (d.critical_flags.length > 0) {
+        parts.push(formatList("Critical flags", d.critical_flags));
+      }
+      return parts.join("\n\n");
     }
     case "execution": {
       const d = data as ExecutionOutput;
+      const phases = d.phases
+        .map((p) => `- ${p.phase} (${p.duration_weeks}w): ${p.goal}`)
+        .join("\n");
+      const milestones = d.milestones
+        .map(
+          (m) =>
+            `- [${m.id}] ${m.title}${m.is_decision_point ? " [DECISION POINT]" : ""}`,
+        )
+        .join("\n");
       return [
         d.summary,
-        "Phases",
-        d.phases
-          .map((p) => `- ${p.name} (${p.duration}): ${p.goal}`)
-          .join("\n"),
-        `MVP: ${d.mvpDefinition}`,
-        formatList("Launch checklist", d.launchChecklist),
+        `MVP scope:\n${d.scope.mvp_features.map((f) => `- ${f}`).join("\n")}`,
+        `Phases:\n${phases}`,
+        `Team (day one): ${d.team.day_one_roles.join(", ")}`,
+        `Milestones:\n${milestones}`,
+        `First users: ${d.go_to_market.first_users_strategy}`,
+        `MVP distribution: ${d.go_to_market.mvp_distribution_channel}`,
       ].join("\n\n");
     }
   }
@@ -334,27 +378,33 @@ function formatSpecialistAgentMessage(
       const d = data as FeasibilityOutput;
       return [
         "Feasibility Analyst",
-        `Complexity: ${d.rating}`,
+        `Overall: ${d.overall_verdict} (confidence: ${d.confidence})`,
         d.summary,
-        formatList("Dependencies", d.dependencies),
-      ].join("\n\n");
+        `Technical: ${d.technical_feasibility.verdict}, complexity: ${d.technical_feasibility.complexity}`,
+        d.technical_feasibility.key_dependencies.length > 0
+          ? formatList("Key dependencies", d.technical_feasibility.key_dependencies)
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
     }
     case "architecture": {
       const d = data as ArchitectureOutput;
       return [
         "Architecture Planner",
-        d.stackSummary,
-        formatList("Modules", d.modules),
-        formatList("Data entities", d.entities),
+        d.summary,
+        `System: ${d.system_type} | Pattern: ${d.architecture_pattern.pattern}`,
+        `Components:\n${d.system_components.map((c) => `- ${c.name}: ${c.responsibility}`).join("\n")}`,
+        `Entities:\n${d.data_architecture.primary_entities.map((e) => `- ${e}`).join("\n")}`,
       ].join("\n\n");
     }
     case "risk": {
       const d = data as RiskOutput;
       return [
         "Risk Analyst",
+        `Overall: ${d.risk_summary.overall_risk_level} | ${d.risk_summary.critical_count} critical, ${d.risk_summary.high_count} high`,
         d.summary,
-        "Top risks",
-        d.risks.map((r) => formatRiskLine(r)).join("\n"),
+        `Biggest concern: ${d.risk_summary.biggest_concern}`,
       ].join("\n\n");
     }
     case "execution": {
@@ -362,11 +412,8 @@ function formatSpecialistAgentMessage(
       return [
         "Execution Planner",
         d.summary,
-        "Phases",
-        d.phases
-          .map((p) => `- ${p.name} (${p.duration}): ${p.goal}`)
-          .join("\n"),
-        `MVP: ${d.mvpDefinition}`,
+        `Phases:\n${d.phases.map((p) => `- ${p.phase} (${p.duration_weeks}w): ${p.goal}`).join("\n")}`,
+        `MVP scope:\n${d.scope.mvp_features.map((f) => `- ${f}`).join("\n")}`,
       ].join("\n\n");
     }
   }
@@ -511,11 +558,11 @@ function buildOrchestratorResponse(
   const summaries = results.map((r) => {
     switch (r.node.id) {
       case "feasibility":
-        return `Feasibility: ${(r.output as FeasibilityOutput).rating} complexity`;
+        return `Feasibility: ${(r.output as FeasibilityOutput).overall_verdict}`;
       case "architecture":
-        return `Architecture: proposed ${(r.output as ArchitectureOutput).modules.length} modules`;
+        return `Architecture: proposed ${(r.output as ArchitectureOutput).system_components.length} components`;
       case "risk":
-        return `Risk: identified ${(r.output as RiskOutput).risks.length} risks`;
+        return `Risk: ${(r.output as RiskOutput).risk_summary.overall_risk_level} overall (${(r.output as RiskOutput).risks.length} risks identified)`;
       case "execution":
         return `Execution: ${(r.output as ExecutionOutput).phases.length} phases planned`;
       default:
@@ -540,18 +587,24 @@ function buildUiSpecFromResults(
     switch (result.node.id) {
       case "feasibility": {
         const d = result.output as FeasibilityOutput;
-        if (d.followUpFields.length > 0) {
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
           return {
             type: "FormCard",
             props: {
-              question: d.followUpQuestion,
-              fields: d.followUpFields.map((f) => ({
-                id: f.id,
-                label: f.label,
-                placeholder: f.placeholder,
-                required: true,
-                type: "text" as const,
-              })),
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Tell us more...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
             },
           };
         }
@@ -559,12 +612,24 @@ function buildUiSpecFromResults(
       }
       case "architecture": {
         const d = result.output as ArchitectureOutput;
-        if (d.options.length > 0) {
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
           return {
-            type: "ChoiceCard",
+            type: "FormCard",
             props: {
-              question: d.decisionQuestion,
-              options: d.options as ChoiceOption[],
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Describe your preference or requirement...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
             },
           };
         }
@@ -572,25 +637,53 @@ function buildUiSpecFromResults(
       }
       case "risk": {
         const d = result.output as RiskOutput;
-        return {
-          type: "ConfirmCard",
-          props: {
-            message: d.confirmMessage,
-            confirmLabel: d.confirmLabel,
-            cancelLabel: d.cancelLabel,
-          },
-        };
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
+          return {
+            type: "FormCard",
+            props: {
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Help us understand your context...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
+            },
+          };
+        }
+        break;
       }
       case "execution": {
         const d = result.output as ExecutionOutput;
-        return {
-          type: "ConfirmCard",
-          props: {
-            message: d.confirmMessage,
-            confirmLabel: d.confirmLabel,
-            cancelLabel: d.cancelLabel,
-          },
-        };
+        const firstUnknown =
+          d.unknowns.find(
+            (u) => u.priority === "critical" || u.priority === "high",
+          ) ?? d.unknowns[0];
+        if (firstUnknown) {
+          return {
+            type: "FormCard",
+            props: {
+              question: firstUnknown.question,
+              fields: [
+                {
+                  id: firstUnknown.id.toLowerCase().replace(/[^a-z0-9]/g, "-"),
+                  label: "Your answer",
+                  placeholder: "Describe your plans or constraints...",
+                  required: true,
+                  type: "text" as const,
+                },
+              ],
+            },
+          };
+        }
+        break;
       }
     }
   }

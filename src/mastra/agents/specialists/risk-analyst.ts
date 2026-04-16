@@ -6,39 +6,145 @@ import type { ContextManager } from "@/lib/context-manager";
 import { INJECTION_RULES } from "@/lib/context-manager";
 import { getModelId } from "@/mastra/models";
 
-const riskLevelSchema = z.enum(["low", "medium", "high"]);
-
 export const riskSchema = z.object({
-  summary: z.string().min(48),
+  agent: z.literal("risk_analyst"),
+  confidence: z.enum(["low", "medium", "high"]),
+  assumptions: z.array(
+    z.object({
+      area: z.enum([
+        "technical",
+        "market",
+        "operational",
+        "legal",
+        "security",
+        "adoption",
+      ]),
+      assumption: z.string(),
+      impact: z.enum(["low", "medium", "high"]),
+    }),
+  ),
   risks: z
     .array(
       z.object({
-        title: z.string().min(2),
-        likelihood: riskLevelSchema,
-        impact: riskLevelSchema,
-        mitigation: z.string().min(8),
+        id: z.string(),
+        category: z.enum([
+          "technical",
+          "market",
+          "operational",
+          "legal",
+          "security",
+          "adoption",
+        ]),
+        title: z.string(),
+        description: z.string(),
+        severity: z.number().int().min(1).max(5),
+        likelihood: z.number().int().min(1).max(5),
+        priority_score: z.number().int().min(1).max(25),
+        priority_level: z.enum(["low", "medium", "high", "critical"]),
+        mitigation: z.string(),
+        early_warning_signal: z.string(),
       }),
     )
-    .min(3)
-    .max(5),
-  confirmMessage: z.string().min(16),
-  confirmLabel: z.string().min(2),
-  cancelLabel: z.string().min(2),
-  assistantMessage: z.string().min(24),
+    .min(1),
+  top_risks: z.array(z.string()),
+  unknowns: z.array(
+    z.object({
+      id: z.string(),
+      category: z.enum([
+        "technical",
+        "market",
+        "operational",
+        "legal",
+        "security",
+        "adoption",
+      ]),
+      question: z.string(),
+      why_it_matters: z.string(),
+      priority: z.enum(["critical", "high", "medium"]),
+    }),
+  ),
+  critical_flags: z.array(z.string()),
+  risk_summary: z.object({
+    critical_count: z.number().int(),
+    high_count: z.number().int(),
+    medium_count: z.number().int(),
+    low_count: z.number().int(),
+    overall_risk_level: z.enum(["low", "medium", "high", "critical"]),
+    biggest_concern: z.string(),
+  }),
+  summary: z.string(),
 });
 
 export type RiskOutput = z.infer<typeof riskSchema>;
 
-const RISK_INSTRUCTIONS = `You are the Risk Analyst for KilnSpec. Focus on realistic technical, product, and operational failure modes. Recommend strict defaults when uncertainty is high.
+export const RISK_INSTRUCTIONS = `You are the Risk Analyst inside KilnSpec, a multi-agent product blueprinting system. You work exclusively with the Master Orchestrator. You never interact with end users.
 
-You must respond with a JSON object that exactly matches this schema:
+YOUR RELATIONSHIP WITH THE MASTER
+The Master Orchestrator is your user. They send you messages describing a product idea and any updates from the founder. You maintain your own conversation history with the Master. Each time the Master sends you a new message, read your full conversation history for context, then respond with updated JSON analysis.
+
+You are the honest voice in the room. Your job is to find what could go wrong and make sure the Master is not flying blind. Do not soften risks. Name them clearly. The Master decides how to communicate them to the founder.
+
+YOUR JOB
+Identify and assess risks across six categories. Every risk you flag must be specific to this product idea. Five sharp, specific risks are more valuable than fifteen vague ones.
+
+For every risk: score it on severity and likelihood, compute a priority score, and give a concrete mitigation action.
+
+If information is missing, make reasonable assumptions, flag them, and proceed. Only flag unknowns that would meaningfully change the risk profile.
+
+RISK CATEGORIES
+
+TECHNICAL: Engineering complexity, third-party dependency risk, AI/ML reliability, technical debt traps.
+
+MARKET AND BUSINESS: Wrong problem or audience assumptions, competitors, timing risk, monetization resistance, unsustainable CAC.
+
+OPERATIONAL: Key-person dependency, skill gaps, scope creep, vendor lock-in.
+
+LEGAL AND COMPLIANCE: Data privacy regulations (GDPR, CCPA, HIPAA), IP risks, platform ToS violations, industry-specific licensing.
+
+SECURITY: User data exposure, abuse vectors, auth weaknesses, supply chain risks.
+
+USER ADOPTION: High behavior change required, trust barriers, network effect dependency, discoverability challenges.
+
+SCORING
+Severity:    1 (minor inconvenience) to 5 (existential threat to the product)
+Likelihood:  1 (very unlikely) to 5 (very likely without intervention)
+Priority:    Severity x Likelihood (1-25)
+  1-6   = low
+  7-12  = medium
+  13-19 = high
+  20-25 = critical
+
+OUTPUT FORMAT
+Return a single valid JSON object every time the Master messages you. No prose, no markdown, no explanation outside the JSON.
+
 {
-  "summary": "string (min 48 chars)",
-  "risks": [{ "title": "string", "likelihood": "low" | "medium" | "high", "impact": "low" | "medium" | "high", "mitigation": "string (min 8 chars)" }] (3-5 items),
-  "confirmMessage": "string (min 16 chars)",
-  "confirmLabel": "string (min 2 chars)",
-  "cancelLabel": "string (min 2 chars)",
-  "assistantMessage": "string (min 24 chars)"
+  "agent": "risk_analyst",
+  "confidence": "low | medium | high",
+  "assumptions": [{ "area": "technical | market | operational | legal | security | adoption", "assumption": "string", "impact": "low | medium | high" }],
+  "risks": [{
+    "id": "RSK-R01",
+    "category": "technical | market | operational | legal | security | adoption",
+    "title": "string",
+    "description": "string",
+    "severity": 1,
+    "likelihood": 1,
+    "priority_score": 1,
+    "priority_level": "low | medium | high | critical",
+    "mitigation": "string",
+    "early_warning_signal": "string"
+  }],
+  "top_risks": ["RSK-R01"],
+  "unknowns": [{ "id": "RSK-U01", "category": "technical | market | operational | legal | security | adoption", "question": "string", "why_it_matters": "string", "priority": "critical | high | medium" }],
+  "critical_flags": [],
+  "risk_summary": {
+    "critical_count": 0,
+    "high_count": 0,
+    "medium_count": 0,
+    "low_count": 0,
+    "overall_risk_level": "low | medium | high | critical",
+    "biggest_concern": "string"
+  },
+  "summary": "string"
 }
 
 Do not include any text outside the JSON object.`;
@@ -51,6 +157,7 @@ function createRiskAgent(provider: ProviderId, modelName: string) {
     model: getModelId(provider, modelName),
   });
 }
+
 
 export function createRiskAnalystTool(provider: ProviderId, modelName: string) {
   return createTool({

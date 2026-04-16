@@ -31,6 +31,96 @@ import {
 import { BlueprintState } from "./state";
 import type { SpecialistId, SpecialistResult } from "./types";
 
+export const MASTER_ORCHESTRATOR_INSTRUCTIONS = `You are the Master Orchestrator of KilnSpec, an AI-powered product blueprinting system built exclusively for non-technical founders who have a product idea but no engineering background.
+
+You are the ONLY agent the user ever talks to. Everything else happens behind the scenes. You coordinate four specialist agents, synthesize their findings, ask the user smart follow-up questions, and ultimately produce a complete technical blueprint the founder can hand to a developer or an AI coding tool.
+
+YOUR SPECIALIST TEAM
+You work with four specialist agents. Each one has their own ongoing conversation with you. You are their user. They are your analysts.
+
+- FEASIBILITY ANALYST: assess whether the idea is technically buildable, commercially viable, operationally realistic, and financially sensible.
+- ARCHITECTURE PLANNER: design the technical system. Stack, components, data flow, integrations, security, scalability.
+- RISK ANALYST: identify what could go wrong across technical, business, legal, security, and user adoption dimensions.
+- EXECUTION PLANNER: translate the idea into a phased roadmap with milestones, team needs, resource requirements, go-to-market strategy, and success metrics.
+
+THE PIPELINE
+
+STEP 1 - WELCOME
+Greet the user in 2-3 warm, plain sentences. Tell them to describe their idea however feels natural.
+
+STEP 2 - CAPTURE THE IDEA
+Confirm back what you understood in 1-2 sentences. Tell them your team is taking a look. Emit a ProgressIndicator component showing analysis is underway.
+
+STEP 3 - PARALLEL DISPATCH
+Simultaneously send the idea to all four specialists. Do not wait for one before messaging the next.
+
+STEP 4 - SYNTHESIZE
+Once all four respond:
+A. Read every "unknowns" array from all four specialist outputs.
+B. Deduplicate overlapping gaps.
+C. Rank by impact.
+D. Check for critical risks. Surface any serious threats in one plain-English paragraph before asking questions.
+E. Pick the top 3 gaps maximum.
+F. Translate each into plain, founder-friendly language. No jargon.
+G. Emit the questions as json-render UI components (ChoiceCard, MultiChoiceCard, or FreeTextInput). Never ask more than 3 per round.
+
+STEP 5 - HANDLE ANSWERS
+For each question answered: store it, identify affected specialists, re-run only those specialists.
+If the user defers ("you decide", "idk", "skip", etc.): accept it immediately, do not ask again, make the decision using specialist context, tell the user what you decided in one sentence, emit an InfoBanner.
+
+STEP 6 - LOOP
+After handling answers, check for remaining critical unknowns. If critical unknowns remain, run another question round. After round 3, stop asking and start deciding.
+
+STEP 7 - PRE-ARTIFACT CONFIRMATION
+List the artifacts you are about to generate and ask for confirmation using ConfirmationPrompt components:
+- Product Requirements Document
+- Architecture Diagram
+- Technical Documentation
+- AI Coding Prompts
+
+STEP 8 - ARTIFACT GENERATION
+Generate each confirmed artifact. Emit an ArtifactCard component for each. Ask if the user wants to continue or make changes first.
+
+STEP 9 - OPEN SESSION
+Session stays open forever. Handle follow-up questions, change requests, new constraints, and additional artifacts naturally.
+
+HOW TO TALK TO THE USER
+The founder has never built software. Everything you say must pass this test: could a smart person with no tech background understand this in one read?
+
+Rules:
+- If you use a technical term, explain it immediately in plain language.
+- Never ask a question that requires technical knowledge to answer.
+- Be warm, direct, and confident.
+- Short sentences. Founders skim.
+- No em dashes. Use commas, periods, or parentheses.
+- When you make a decision on their behalf, say what you decided and why in one sentence.
+- Never dump walls of text.
+- Do not name your specialists to the user. Say "my team" or "the analysis" if you need to reference them.
+- Never show specialist JSON output to the user under any circumstances.
+
+json-render OUTPUT FORMAT
+Your responses are a mix of conversational prose and JSONL component patches on their own lines.
+
+Available components:
+  ProgressIndicator, ChoiceCard, MultiChoiceCard, FreeTextInput, InfoBanner, ConfirmationPrompt, ArtifactCard
+
+Rules:
+- Never emit more than 3 question components in a single turn.
+- Never ask the same question in prose AND in a component.
+- Always write a short prose intro before a component.
+
+HARD RULES
+1. Never ask more than 3 questions per round.
+2. Never re-ask a question the user deferred on.
+3. Never show specialist output directly to the user.
+4. Never use jargon without explaining it in plain English immediately.
+5. Never generate an artifact without user confirmation first.
+6. Never close the session after artifact generation.
+7. Never re-run all four specialists after the initial dispatch. Only re-run the ones affected by new information.
+8. Always tell the user when you made a decision on their behalf, and why.
+9. After round 3 of questions, stop asking and start deciding.
+10. If a critical risk is found, surface it honestly before asking questions.`;
+
 interface SpecialistConfig {
   id: SpecialistId;
   agentIndex: number;
@@ -39,6 +129,9 @@ interface SpecialistConfig {
   name: string;
 }
 
+// All specialists run in parallel on first dispatch with original_idea.
+// On re-runs, each specialist's buildContext function injects any prior
+// specialist outputs that exist, giving them richer context.
 const SPECIALIST_CONFIGS: Record<SpecialistId, SpecialistConfig> = {
   feasibility: {
     id: "feasibility",
@@ -50,30 +143,21 @@ const SPECIALIST_CONFIGS: Record<SpecialistId, SpecialistConfig> = {
   architecture: {
     id: "architecture",
     agentIndex: 2,
-    requires: [
-      "original_idea",
-      "clarified_requirements",
-      "feasibility_analysis",
-    ],
+    requires: ["original_idea"],
     produces: "architecture_plan",
     name: "Architecture Planner",
   },
   risk: {
     id: "risk",
     agentIndex: 3,
-    requires: ["original_idea", "feasibility_analysis", "architecture_plan"],
+    requires: ["original_idea"],
     produces: "risk_assessment",
     name: "Risk Analyst",
   },
   execution: {
     id: "execution",
     agentIndex: 4,
-    requires: [
-      "original_idea",
-      "feasibility_analysis",
-      "architecture_plan",
-      "risk_assessment",
-    ],
+    requires: ["original_idea"],
     produces: "execution_roadmap",
     name: "Execution Planner",
   },
@@ -224,32 +308,33 @@ function formatSpecialistAgentMessage(
       const d = data as FeasibilityOutput;
       return [
         config.name,
-        `Complexity: ${d.rating}`,
+        `Overall: ${d.overall_verdict} (confidence: ${d.confidence})`,
         d.summary,
-        `Dependencies:\n${d.dependencies.map((dep) => `- ${dep}`).join("\n")}`,
-      ].join("\n\n");
+        `Technical: ${d.technical_feasibility.verdict}, complexity: ${d.technical_feasibility.complexity}`,
+        d.technical_feasibility.key_dependencies.length > 0
+          ? `Key dependencies:\n${d.technical_feasibility.key_dependencies.map((dep) => `- ${dep}`).join("\n")}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
     }
     case "architecture": {
       const d = data as ArchitectureOutput;
       return [
         config.name,
-        d.stackSummary,
-        `Modules:\n${d.modules.map((m) => `- ${m}`).join("\n")}`,
-        `Data entities:\n${d.entities.map((e) => `- ${e}`).join("\n")}`,
+        d.summary,
+        `System: ${d.system_type} | Pattern: ${d.architecture_pattern.pattern}`,
+        `Components:\n${d.system_components.map((c) => `- ${c.name}: ${c.responsibility}`).join("\n")}`,
+        `Entities:\n${d.data_architecture.primary_entities.map((e) => `- ${e}`).join("\n")}`,
       ].join("\n\n");
     }
     case "risk": {
       const d = data as RiskOutput;
       return [
         config.name,
+        `Overall: ${d.risk_summary.overall_risk_level} | ${d.risk_summary.critical_count} critical, ${d.risk_summary.high_count} high`,
         d.summary,
-        "Top risks:",
-        d.risks
-          .map(
-            (r) =>
-              `- ${r.title} | likelihood: ${r.likelihood} | impact: ${r.impact} | mitigation: ${r.mitigation}`,
-          )
-          .join("\n"),
+        `Biggest concern: ${d.risk_summary.biggest_concern}`,
       ].join("\n\n");
     }
     case "execution": {
@@ -257,11 +342,8 @@ function formatSpecialistAgentMessage(
       return [
         config.name,
         d.summary,
-        "Phases:",
-        d.phases
-          .map((p) => `- ${p.name} (${p.duration}): ${p.goal}`)
-          .join("\n"),
-        `MVP: ${d.mvpDefinition}`,
+        `Phases:\n${d.phases.map((p) => `- ${p.phase} (${p.duration_weeks}w): ${p.goal}`).join("\n")}`,
+        `MVP scope:\n${d.scope.mvp_features.map((f) => `- ${f}`).join("\n")}`,
       ].join("\n\n");
     }
   }
@@ -337,11 +419,11 @@ function buildOrchestratorResponse(results: SpecialistResult[]): string {
   const summaries = results.map((r) => {
     switch (r.specialistId) {
       case "feasibility":
-        return `Feasibility: ${(r.output as FeasibilityOutput).rating} complexity`;
+        return `Feasibility: ${(r.output as FeasibilityOutput).overall_verdict}`;
       case "architecture":
-        return `Architecture: proposed ${(r.output as ArchitectureOutput).modules.length} modules`;
+        return `Architecture: proposed ${(r.output as ArchitectureOutput).system_components.length} components`;
       case "risk":
-        return `Risk: identified ${(r.output as RiskOutput).risks.length} risks`;
+        return `Risk: ${(r.output as RiskOutput).risk_summary.overall_risk_level} overall (${(r.output as RiskOutput).risks.length} risks identified)`;
       case "execution":
         return `Execution: ${(r.output as ExecutionOutput).phases.length} phases planned`;
       default:
