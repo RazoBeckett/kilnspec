@@ -2,15 +2,15 @@ import { setTimeout as delay } from "node:timers/promises";
 import { Result, TaggedError } from "better-result";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import {
+  buildBlueprintAiErrorMessage,
+  generateBlueprintDocument,
+} from "@/agents/compat";
 import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
 import { blueprints, documents } from "@/db/schema";
 import { splitDocumentSections } from "@/lib/blueprint-engine";
 import { getSessionFromHeaders } from "@/lib/session";
-import {
-  buildBlueprintAiErrorMessage,
-  generateBlueprintDocument,
-} from "@/agents/compat";
 
 class UnauthorizedError extends TaggedError("UnauthorizedError")<{
   message: string;

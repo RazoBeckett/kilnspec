@@ -22,7 +22,6 @@
     "@langchain/core": "^1.1.39",
     "@langchain/langgraph": "^1.2.8",
     "@langchain/openai": "^1.4.3",
-    "@mastra/core": "^1.22.0",
     "@tanstack/react-query": "^5.90.21",
     "ai": "^6.0.146",
     "better-auth": "^1.5.4",
