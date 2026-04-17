@@ -220,7 +220,6 @@ export async function executeFeasibilityAnalyst({
   const result = await generateText({
     model,
     messages: [{ role: "user", content: prompt }],
-    maxSteps: 5,
   });
 
   const text = result.text.trim();

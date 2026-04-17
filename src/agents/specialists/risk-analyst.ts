@@ -7,56 +7,74 @@ import { getModel, type ModelConfig } from "../model";
 export const riskSchema = z.object({
   agent: z.literal("risk_analyst"),
   confidence: z.enum(["low", "medium", "high"]),
-  assumptions: z.array(
-    z.object({
-      area: z.enum([
-        "technical",
-        "market",
-        "operational",
-        "legal",
-        "security",
-        "adoption",
-      ]),
-      assumption: z.string(),
-      impact: z.enum(["low", "medium", "high"]),
-    }),
-  ),
-  risks: z.array(
-    z.object({
-      id: z.string(),
-      category: z.enum([
-        "technical",
-        "market",
-        "operational",
-        "legal",
-        "security",
-        "adoption",
-      ]),
-      title: z.string(),
-      description: z.string(),
-      severity: z.number().int().min(1).max(5),
-      likelihood: z.number().int().min(1).max(5),
-      priority_score: z.number().int().min(1).max(25),
-      priority_level: z.enum(["low", "medium", "high", "critical"]),
-      mitigation: z.string(),
-      early_warning_signal: z.string(),
-    }),
-  ).min(1),
-  top_risks: z.array(z.string()),
+  assumptions: z
+    .array(
+      z.object({
+        area: z
+          .enum([
+            "technical",
+            "market",
+            "operational",
+            "legal",
+            "security",
+            "adoption",
+          ])
+          .optional(),
+        assumption: z.string(),
+        impact: z.enum(["low", "medium", "high"]).optional().default("medium"),
+      }),
+    )
+    .default([]),
+  risks: z
+    .array(
+      z.object({
+        id: z.string(),
+        category: z
+          .enum([
+            "technical",
+            "market",
+            "operational",
+            "legal",
+            "security",
+            "adoption",
+          ])
+          .optional()
+          .default("technical"),
+        title: z.string(),
+        description: z.string().optional(),
+        severity: z.number().int().min(1).max(5).optional().default(3),
+        likelihood: z.number().int().min(1).max(5).optional().default(3),
+        priority_score: z.number().int().min(1).max(25).optional().default(9),
+        priority_level: z
+          .enum(["low", "medium", "high", "critical"])
+          .optional()
+          .default("medium"),
+        mitigation: z.string().optional(),
+        early_warning_signal: z.string().optional(),
+      }),
+    )
+    .min(0)
+    .default([]),
+  top_risks: z.array(z.string()).default([]),
   unknowns: z.array(
     z.object({
       id: z.string(),
-      category: z.enum([
-        "technical",
-        "market",
-        "operational",
-        "legal",
-        "security",
-        "adoption",
-      ]),
+      category: z
+        .enum([
+          "technical",
+          "market",
+          "operational",
+          "legal",
+          "security",
+          "adoption",
+        ])
+        .optional(),
       question: z.string(),
-      why_it_matters: z.string(),
-      priority: z.enum(["critical", "high", "medium"]),
+      why_it_matters: z.string().optional(),
+      priority: z
+        .enum(["critical", "high", "medium"])
+        .optional()
+        .default("medium"),
     }),
   ),
   critical_flags: z.array(z.string()),
@@ -192,7 +210,6 @@ export async function executeRiskAnalyst({
   const result = await generateText({
     model,
     messages: [{ role: "user", content: prompt }],
-    maxSteps: 5,
   });
 
   const text = result.text.trim();

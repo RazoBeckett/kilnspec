@@ -7,49 +7,54 @@ import { getModel, type ModelConfig } from "../model";
 export const executionSchema = z.object({
   agent: z.literal("execution_planner"),
   confidence: z.enum(["low", "medium", "high"]),
-  assumptions: z.array(
-    z.object({
-      area: z.enum(["scope", "team", "timeline", "gtm", "metrics"]),
-      assumption: z.string(),
-      impact: z.enum(["low", "medium", "high"]),
-    }),
-  ),
+  assumptions: z
+    .array(
+      z.object({
+        area: z
+          .enum(["scope", "team", "timeline", "gtm", "metrics"])
+          .optional(),
+        assumption: z.string().optional(),
+        impact: z.enum(["low", "medium", "high"]).optional().default("medium"),
+      }),
+    )
+    .default([]),
   scope: z.object({
-    mvp_features: z.array(z.string()),
-    mvp_exclusions: z.array(z.string()),
-    v1_features: z.array(z.string()),
-    v2_and_beyond: z.array(z.string()),
+    mvp_features: z.array(z.string()).default([]),
+    mvp_exclusions: z.array(z.string()).default([]),
+    v1_features: z.array(z.string()).default([]),
+    v2_and_beyond: z.array(z.string()).default([]),
   }),
   phases: z
     .array(
       z.object({
-        phase: z.enum(["MVP", "V1", "Growth"]),
-        goal: z.string(),
-        duration_weeks: z.number().int().positive(),
-        key_deliverables: z.array(z.string()),
-        success_criteria: z.array(z.string()),
-        exit_condition: z.string(),
+        phase: z.enum(["MVP", "V1", "Growth"]).optional().default("MVP"),
+        goal: z.string().optional(),
+        duration_weeks: z.number().int().positive().optional().default(4),
+        key_deliverables: z.array(z.string()).default([]),
+        success_criteria: z.array(z.string()).default([]),
+        exit_condition: z.string().optional(),
       }),
     )
-    .min(3),
+    .min(0)
+    .default([]),
   team: z.object({
-    day_one_roles: z.array(z.string()),
-    phase_two_additions: z.array(z.string()),
-    commonly_underestimated: z.array(z.string()),
+    day_one_roles: z.array(z.string()).default([]),
+    phase_two_additions: z.array(z.string()).default([]),
+    commonly_underestimated: z.array(z.string()).default([]),
   }),
   milestones: z
     .array(
       z.object({
-        id: z.string(),
-        title: z.string(),
-        phase: z.enum(["MVP", "V1", "Growth"]),
-        done_definition: z.string(),
-        is_decision_point: z.boolean(),
+        id: z.string().optional(),
+        title: z.string().optional(),
+        phase: z.enum(["MVP", "V1", "Growth"]).optional(),
+        done_definition: z.string().optional(),
+        is_decision_point: z.boolean().optional().default(false),
         decision_question: z.string().optional(),
       }),
     )
-    .min(4)
-    .max(8),
+    .min(0)
+    .default([]),
   resources: z.object({
     pre_dev_setup: z.array(z.string()),
     services_to_procure: z.array(z.string()),
@@ -68,14 +73,17 @@ export const executionSchema = z.object({
   }),
   unknowns: z.array(
     z.object({
-      id: z.string(),
-      area: z.enum(["scope", "team", "timeline", "gtm", "metrics"]),
-      question: z.string(),
-      why_it_matters: z.string(),
-      priority: z.enum(["critical", "high", "medium"]),
+      id: z.string().optional(),
+      area: z.enum(["scope", "team", "timeline", "gtm", "metrics"]).optional(),
+      question: z.string().optional(),
+      why_it_matters: z.string().optional(),
+      priority: z
+        .enum(["critical", "high", "medium"])
+        .optional()
+        .default("medium"),
     }),
   ),
-  critical_flags: z.array(z.string()),
+  critical_flags: z.array(z.string()).default([]),
   summary: z.string(),
 });
 
@@ -202,7 +210,6 @@ export async function executeExecutionPlanner({
   const result = await generateText({
     model,
     messages: [{ role: "user", content: prompt }],
-    maxSteps: 5,
   });
 
   const text = result.text.trim();

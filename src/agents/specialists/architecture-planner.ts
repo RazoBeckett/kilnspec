@@ -44,7 +44,10 @@ export const architectureSchema = z.object({
   tech_stack: z.object({
     frontend: z.object({ primary: z.string(), alternative: z.string() }),
     backend: z.object({ primary: z.string(), alternative: z.string() }),
-    database_primary: z.object({ primary: z.string(), alternative: z.string() }),
+    database_primary: z.object({
+      primary: z.string(),
+      alternative: z.string(),
+    }),
     database_secondary: z.object({ primary: z.string(), reason: z.string() }),
     authentication: z.object({ primary: z.string(), alternative: z.string() }),
     file_storage: z.object({ primary: z.string(), reason: z.string() }),
@@ -97,18 +100,23 @@ export const architectureSchema = z.object({
   }),
   unknowns: z.array(
     z.object({
-      id: z.string(),
-      area: z.enum([
-        "system_type",
-        "stack",
-        "data",
-        "integrations",
-        "security",
-        "scale",
-      ]),
-      question: z.string(),
-      why_it_matters: z.string(),
-      priority: z.enum(["critical", "high", "medium"]),
+      id: z.string().optional(),
+      area: z
+        .enum([
+          "system_type",
+          "stack",
+          "data",
+          "integrations",
+          "security",
+          "scale",
+        ])
+        .optional(),
+      question: z.string().optional(),
+      why_it_matters: z.string().optional(),
+      priority: z
+        .enum(["critical", "high", "medium"])
+        .optional()
+        .default("medium"),
     }),
   ),
   critical_flags: z.array(z.string()),
@@ -251,7 +259,6 @@ export async function executeArchitecturePlanner({
   const result = await generateText({
     model,
     messages: [{ role: "user", content: prompt }],
-    maxSteps: 5,
   });
 
   const text = result.text.trim();
