@@ -1,9 +1,9 @@
-import { Agent } from "@mastra/core/agent";
+import { generateText } from "ai";
 import { Result, TaggedError } from "better-result";
+import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
 import { valkey } from "@/lib/valkey";
-import { getModelId } from "@/mastra/models";
 
 class TechDocsGenerationError extends TaggedError("TechDocsGenerationError")<{
   message: string;
@@ -60,24 +60,18 @@ function getTechDocsContextKey(blueprintId: string) {
   return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
 }
 
-function createTechDocsAgent(docType: TechDocType, blueprint: Blueprint) {
-  const provider = getProviderFromModel(blueprint.modelName);
-  return new Agent({
-    id: `tech-docs-${docType}-generator`,
-    name: `Tech Docs ${docType} Generator`,
-    instructions: [TECH_DOC_SYSTEM_PROMPT, TECH_DOC_INSTRUCTIONS[docType]].join(
-      "\n\n",
-    ),
-    model: getModelId(provider, blueprint.modelName),
-  });
-}
-
 async function generateSingleDoc(
   blueprint: Blueprint,
   docType: TechDocType,
   context: string,
 ): Promise<Result<string, TechDocsGenerationError>> {
-  const agent = createTechDocsAgent(docType, blueprint);
+  const provider = getProviderFromModel(blueprint.modelName);
+  const model = getModel({ provider, modelName: blueprint.modelName });
+
+  const instructions = [
+    TECH_DOC_SYSTEM_PROMPT,
+    TECH_DOC_INSTRUCTIONS[docType],
+  ].join("\n\n");
 
   const prompt = `Based on the following PRD content, architecture plan, and execution roadmap, generate the ${TECH_DOC_LABELS[docType]}:
 
@@ -86,11 +80,13 @@ ${context}
 Generate the ${TECH_DOC_LABELS[docType]} now. Return the complete markdown document with no preamble.`;
 
   try {
-    const result = await agent.generate(prompt, {
-      maxSteps: 5,
+    const result = await generateText({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      system: instructions,
     });
 
-    const output = result.text?.trim() ?? "";
+    const output = result.text.trim();
 
     if (!output) {
       return Result.err(

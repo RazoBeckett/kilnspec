@@ -56,7 +56,6 @@ export async function generatePRD({
     const result = await generateText({
       model,
       messages: [{ role: "user", content: prompt }],
-      maxSteps: 8,
     });
 
     const output = result.text?.trim();

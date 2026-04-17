@@ -1,6 +1,5 @@
 import { createGroq } from "@ai-sdk/groq";
 import { createOpenAI } from "@ai-sdk/openai";
-import type { LanguageModelV1 } from "ai";
 
 export type ProviderId = "groq" | "openai";
 
@@ -9,7 +8,7 @@ export interface ModelConfig {
   modelName: string;
 }
 
-export function getModel(config: ModelConfig): LanguageModelV1 {
+export function getModel(config: ModelConfig): LanguageModel {
   const { provider, modelName } = config;
 
   if (provider === "groq") {
