@@ -1,5 +1,4 @@
 import * as React from "react";
-import { Suspense } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -25,18 +24,62 @@ interface HighlightedPreProps extends React.HTMLAttributes<HTMLPreElement> {
 }
 
 const HighlightedPre = React.memo(
-  async ({ children, language, ...props }: HighlightedPreProps) => {
-    const { codeToTokens, bundledLanguages } = await import("shiki");
+  ({ children, language, ...props }: HighlightedPreProps) => {
+    const [tokens, setTokens] = React.useState<Array<
+      Array<{
+        content: string;
+        htmlStyle?: React.CSSProperties | string;
+      }>
+    > | null>(null);
 
-    if (!(language in bundledLanguages)) {
+    React.useEffect(() => {
+      let isMounted = true;
+      setTokens(null);
+
+      const highlight = async () => {
+        try {
+          const { codeToTokens, bundledLanguages } = await import("shiki");
+
+          if (!(language in bundledLanguages)) {
+            if (isMounted) {
+              setTokens([]);
+            }
+            return;
+          }
+
+          const highlightedCode = await codeToTokens(children, {
+            lang: language as keyof typeof bundledLanguages,
+            defaultColor: false,
+            themes: { light: "github-light", dark: "github-dark" },
+          });
+
+          if (isMounted) {
+            setTokens(
+              highlightedCode.tokens as Array<
+                Array<{
+                  content: string;
+                  htmlStyle?: React.CSSProperties | string;
+                }>
+              >,
+            );
+          }
+        } catch {
+          if (isMounted) {
+            setTokens([]);
+          }
+        }
+      };
+
+      void highlight();
+
+      return () => {
+        isMounted = false;
+      };
+    }, [children, language]);
+
+    if (tokens === null || tokens.length === 0) {
       return <pre {...props}>{children}</pre>;
     }
-
-    const { tokens } = await codeToTokens(children, {
-      lang: language as keyof typeof bundledLanguages,
-      defaultColor: false,
-      themes: { light: "github-light", dark: "github-dark" },
-    });
 
     return (
       <pre {...props}>
@@ -98,17 +141,9 @@ const CodeBlock = ({
 
   return (
     <div className="group/code relative mb-4">
-      <Suspense
-        fallback={
-          <pre className={preClass} {...restProps}>
-            {children}
-          </pre>
-        }
-      >
-        <HighlightedPre language={language} className={preClass}>
-          {code}
-        </HighlightedPre>
-      </Suspense>
+      <HighlightedPre language={language} className={preClass} {...restProps}>
+        {code}
+      </HighlightedPre>
       <div className="invisible absolute right-2 top-2 flex space-x-1 p-1 opacity-0 transition-all duration-200 group-hover/code:visible group-hover/code:opacity-100">
         <CopyButton content={code} copyMessage="Copied code to clipboard" />
       </div>
