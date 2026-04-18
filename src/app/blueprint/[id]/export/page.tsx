@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { MarkdownPreview } from "@/components/markdown-preview";
+import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { getBlueprintWorkspace } from "@/db/queries";
 import { requireSession } from "@/lib/session";
 
@@ -46,7 +46,7 @@ export default async function ExportPage({
         </div>
 
         <div className="mt-8 rounded-[2rem] border border-[color:var(--border-strong)] bg-[color:var(--panel-strong)] p-6 print:border-none print:bg-white">
-          <MarkdownPreview content={workspace.documents[0].content} />
+          <MarkdownRenderer>{workspace.documents[0].content}</MarkdownRenderer>
         </div>
       </section>
     </main>
