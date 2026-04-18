@@ -6,22 +6,13 @@ import { getModel, type ModelConfig } from "../model";
 
 export const riskSchema = z.object({
   agent: z.literal("risk_analyst"),
-  confidence: z.enum(["low", "medium", "high"]),
+  confidence: z.string().default("medium"),
   assumptions: z
     .array(
       z.object({
-        area: z
-          .enum([
-            "technical",
-            "market",
-            "operational",
-            "legal",
-            "security",
-            "adoption",
-          ])
-          .optional(),
+        area: z.string().optional(),
         assumption: z.string(),
-        impact: z.enum(["low", "medium", "high"]).optional().default("medium"),
+        impact: z.string().optional().default("medium"),
       }),
     )
     .default([]),
@@ -29,62 +20,38 @@ export const riskSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        category: z
-          .enum([
-            "technical",
-            "market",
-            "operational",
-            "legal",
-            "security",
-            "adoption",
-          ])
-          .optional()
-          .default("technical"),
+        category: z.string().optional().default("technical"),
         title: z.string(),
         description: z.string().optional(),
-        severity: z.number().int().min(1).max(5).optional().default(3),
-        likelihood: z.number().int().min(1).max(5).optional().default(3),
-        priority_score: z.number().int().min(1).max(25).optional().default(9),
-        priority_level: z
-          .enum(["low", "medium", "high", "critical"])
-          .optional()
-          .default("medium"),
+        severity: z.number().int().optional().default(3),
+        likelihood: z.number().int().optional().default(3),
+        priority_score: z.number().int().optional().default(9),
+        priority_level: z.string().optional().default("medium"),
         mitigation: z.string().optional(),
         early_warning_signal: z.string().optional(),
       }),
     )
-    .min(0)
     .default([]),
   top_risks: z.array(z.string()).default([]),
-  unknowns: z.array(
-    z.object({
-      id: z.string(),
-      category: z
-        .enum([
-          "technical",
-          "market",
-          "operational",
-          "legal",
-          "security",
-          "adoption",
-        ])
-        .optional(),
-      question: z.string(),
-      why_it_matters: z.string().optional(),
-      priority: z
-        .enum(["critical", "high", "medium"])
-        .optional()
-        .default("medium"),
-    }),
-  ),
-  critical_flags: z.array(z.string()),
+  unknowns: z
+    .array(
+      z.object({
+        id: z.string(),
+        category: z.string().optional(),
+        question: z.string(),
+        why_it_matters: z.string().optional(),
+        priority: z.string().optional().default("medium"),
+      }),
+    )
+    .default([]),
+  critical_flags: z.array(z.string()).default([]),
   risk_summary: z.object({
-    critical_count: z.number().int(),
-    high_count: z.number().int(),
-    medium_count: z.number().int(),
-    low_count: z.number().int(),
-    overall_risk_level: z.enum(["low", "medium", "high", "critical"]),
-    biggest_concern: z.string(),
+    critical_count: z.number().int().default(0),
+    high_count: z.number().int().default(0),
+    medium_count: z.number().int().default(0),
+    low_count: z.number().int().default(0),
+    overall_risk_level: z.string().default("medium"),
+    biggest_concern: z.string().default(""),
   }),
   summary: z.string(),
 });

@@ -6,39 +6,19 @@ import { getModel, type ModelConfig } from "../model";
 
 export const architectureSchema = z.object({
   agent: z.literal("architecture_planner"),
-  confidence: z.enum(["low", "medium", "high"]),
-  assumptions: z.array(
-    z.object({
-      area: z.enum([
-        "system_type",
-        "stack",
-        "data",
-        "integrations",
-        "security",
-        "scale",
-      ]),
-      assumption: z.string(),
-      impact: z.enum(["low", "medium", "high"]),
-    }),
-  ),
-  system_type: z.enum([
-    "web_app",
-    "mobile_app",
-    "api_platform",
-    "ai_pipeline",
-    "data_tool",
-    "hybrid",
-    "other",
-  ]),
+  confidence: z.string().default("medium"),
+  assumptions: z
+    .array(
+      z.object({
+        area: z.string().optional(),
+        assumption: z.string(),
+        impact: z.string().optional().default("medium"),
+      }),
+    )
+    .default([]),
+  system_type: z.string().default("other"),
   architecture_pattern: z.object({
-    pattern: z.enum([
-      "monolith",
-      "modular_monolith",
-      "microservices",
-      "serverless",
-      "event_driven",
-      "other",
-    ]),
+    pattern: z.string().default("monolith"),
     justification: z.string(),
   }),
   tech_stack: z.object({
@@ -64,62 +44,43 @@ export const architectureSchema = z.object({
       z.object({
         name: z.string(),
         responsibility: z.string(),
-        type: z.enum([
-          "service",
-          "module",
-          "pipeline",
-          "worker",
-          "gateway",
-          "store",
-          "ui",
-        ]),
+        type: z.string().default("module"),
       }),
     )
-    .min(1)
-    .max(8),
+    .default([]),
   data_architecture: z.object({
-    primary_entities: z.array(z.string()),
+    primary_entities: z.array(z.string()).default([]),
     data_flow_summary: z.string(),
-    processing_model: z.enum(["real_time", "batch", "background", "none"]),
+    processing_model: z.string().default("background"),
     storage_considerations: z.string(),
   }),
   api_design: z.object({
-    style: z.enum(["REST", "GraphQL", "gRPC", "event_driven", "mixed"]),
+    style: z.string().default("REST"),
     justification: z.string(),
-    main_surfaces: z.array(z.string()),
-    load_bearing_integrations: z.array(z.string()),
+    main_surfaces: z.array(z.string()).default([]),
+    load_bearing_integrations: z.array(z.string()).default([]),
   }),
   scalability: z.object({
-    primary_bottlenecks: z.array(z.string()),
-    mitigation_strategies: z.array(z.string()),
+    primary_bottlenecks: z.array(z.string()).default([]),
+    mitigation_strategies: z.array(z.string()).default([]),
   }),
   security: z.object({
     auth_model: z.string(),
-    data_sensitivity: z.enum(["low", "medium", "high", "critical"]),
-    top_concerns: z.array(z.string()),
+    data_sensitivity: z.string().default("medium"),
+    top_concerns: z.array(z.string()).default([]),
   }),
-  unknowns: z.array(
-    z.object({
-      id: z.string().optional(),
-      area: z
-        .enum([
-          "system_type",
-          "stack",
-          "data",
-          "integrations",
-          "security",
-          "scale",
-        ])
-        .optional(),
-      question: z.string().optional(),
-      why_it_matters: z.string().optional(),
-      priority: z
-        .enum(["critical", "high", "medium"])
-        .optional()
-        .default("medium"),
-    }),
-  ),
-  critical_flags: z.array(z.string()),
+  unknowns: z
+    .array(
+      z.object({
+        id: z.string().optional(),
+        area: z.string().optional(),
+        question: z.string().optional(),
+        why_it_matters: z.string().optional(),
+        priority: z.string().optional().default("medium"),
+      }),
+    )
+    .default([]),
+  critical_flags: z.array(z.string()).default([]),
   uml_hints: z.object({
     recommended_diagrams: z.array(z.string()),
     key_flows_to_illustrate: z.array(z.string()),

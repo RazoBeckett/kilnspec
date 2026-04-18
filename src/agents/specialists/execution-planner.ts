@@ -6,15 +6,13 @@ import { getModel, type ModelConfig } from "../model";
 
 export const executionSchema = z.object({
   agent: z.literal("execution_planner"),
-  confidence: z.enum(["low", "medium", "high"]),
+  confidence: z.string().default("medium"),
   assumptions: z
     .array(
       z.object({
-        area: z
-          .enum(["scope", "team", "timeline", "gtm", "metrics"])
-          .optional(),
+        area: z.string().optional(),
         assumption: z.string().optional(),
-        impact: z.enum(["low", "medium", "high"]).optional().default("medium"),
+        impact: z.string().optional().default("medium"),
       }),
     )
     .default([]),
@@ -27,7 +25,7 @@ export const executionSchema = z.object({
   phases: z
     .array(
       z.object({
-        phase: z.enum(["MVP", "V1", "Growth"]).optional().default("MVP"),
+        phase: z.string().optional().default("MVP"),
         goal: z.string().optional(),
         duration_weeks: z.number().int().positive().optional().default(4),
         key_deliverables: z.array(z.string()).default([]),
@@ -47,7 +45,7 @@ export const executionSchema = z.object({
       z.object({
         id: z.string().optional(),
         title: z.string().optional(),
-        phase: z.enum(["MVP", "V1", "Growth"]).optional(),
+        phase: z.string().optional(),
         done_definition: z.string().optional(),
         is_decision_point: z.boolean().optional().default(false),
         decision_question: z.string().optional(),
@@ -74,13 +72,10 @@ export const executionSchema = z.object({
   unknowns: z.array(
     z.object({
       id: z.string().optional(),
-      area: z.enum(["scope", "team", "timeline", "gtm", "metrics"]).optional(),
+      area: z.string().optional(),
       question: z.string().optional(),
       why_it_matters: z.string().optional(),
-      priority: z
-        .enum(["critical", "high", "medium"])
-        .optional()
-        .default("medium"),
+      priority: z.string().optional().default("medium"),
     }),
   ),
   critical_flags: z.array(z.string()).default([]),

@@ -6,80 +6,57 @@ import { getModel, type ModelConfig } from "../model";
 
 export const feasibilitySchema = z.object({
   agent: z.literal("feasibility_analyst"),
-  confidence: z.enum(["low", "medium", "high"]),
-  assumptions: z.array(
-    z.object({
-      area: z.enum(["technical", "market", "operational", "financial"]),
-      assumption: z.string(),
-      impact: z.enum(["low", "medium", "high"]),
-    }),
-  ),
+  confidence: z.string().default("medium"),
+  assumptions: z
+    .array(
+      z.object({
+        area: z.string(),
+        assumption: z.string(),
+        impact: z.string().default("medium"),
+      }),
+    )
+    .default([]),
   technical_feasibility: z.object({
-    verdict: z.enum([
-      "feasible",
-      "conditionally_feasible",
-      "infeasible",
-      "uncertain",
-    ]),
-    complexity: z.enum(["low", "medium", "high", "very_high"]),
-    hard_blockers: z.array(z.string()),
-    key_dependencies: z.array(z.string()),
+    verdict: z.string().default("uncertain"),
+    complexity: z.string().default("medium"),
+    hard_blockers: z.array(z.string()).default([]),
+    key_dependencies: z.array(z.string()).default([]),
     notes: z.string(),
   }),
   market_feasibility: z.object({
-    verdict: z.enum(["strong", "moderate", "weak", "uncertain"]),
-    target_audience_clarity: z.enum(["clear", "vague", "missing"]),
-    known_competitors: z.array(z.string()),
-    market_size_estimate: z.enum([
-      "niche",
-      "moderate",
-      "large",
-      "massive",
-      "unknown",
-    ]),
+    verdict: z.string().default("uncertain"),
+    target_audience_clarity: z.string().default("vague"),
+    known_competitors: z.array(z.string()).default([]),
+    market_size_estimate: z.string().default("unknown"),
     notes: z.string(),
   }),
   operational_feasibility: z.object({
-    verdict: z.enum([
-      "feasible",
-      "conditionally_feasible",
-      "infeasible",
-      "uncertain",
-    ]),
-    minimum_team_roles: z.array(z.string()),
-    regulatory_flags: z.array(z.string()),
-    prerequisites: z.array(z.string()),
+    verdict: z.string().default("uncertain"),
+    minimum_team_roles: z.array(z.string()).default([]),
+    regulatory_flags: z.array(z.string()).default([]),
+    prerequisites: z.array(z.string()).default([]),
     notes: z.string(),
   }),
   financial_feasibility: z.object({
-    verdict: z.enum(["viable", "conditionally_viable", "risky", "uncertain"]),
-    mvp_build_cost_range: z.enum([
-      "<$10k",
-      "$10k-$50k",
-      "$50k-$200k",
-      "$200k+",
-    ]),
-    viable_monetization_models: z.array(z.string()),
-    main_cost_drivers: z.array(z.string()),
+    verdict: z.string().default("uncertain"),
+    mvp_build_cost_range: z.string().default("$10k-$50k"),
+    viable_monetization_models: z.array(z.string()).default([]),
+    main_cost_drivers: z.array(z.string()).default([]),
     notes: z.string(),
   }),
-  unknowns: z.array(
-    z.object({
-      id: z.string(),
-      dimension: z.enum(["technical", "market", "operational", "financial"]),
-      question: z.string(),
-      why_it_matters: z.string(),
-      priority: z.enum(["critical", "high", "medium"]),
-    }),
-  ),
-  critical_flags: z.array(z.string()),
-  overall_verdict: z.enum([
-    "viable",
-    "conditionally_viable",
-    "risky",
-    "not_viable",
-    "insufficient_info",
-  ]),
+  unknowns: z
+    .array(
+      z.object({
+        id: z.string(),
+        dimension: z.string().default("technical"),
+        question: z.string(),
+        why_it_matters: z.string(),
+        priority: z.string().default("medium"),
+      }),
+    )
+    .default([]),
+  critical_flags: z.array(z.string()).default([]),
+  overall_verdict: z.string().default("insufficient_info"),
   summary: z.string(),
 });
 
