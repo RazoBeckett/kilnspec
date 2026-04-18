@@ -1,9 +1,9 @@
-import { Agent } from "@mastra/core/agent";
+import { generateText } from "ai";
 import { Result, TaggedError } from "better-result";
+import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
 import { valkey } from "@/lib/valkey";
-import { getModelId } from "@/mastra/models";
 
 class UMLGenerationError extends TaggedError("UMLGenerationError")<{
   message: string;
@@ -69,24 +69,17 @@ function getUMLContextKey(blueprintId: string) {
   return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
 }
 
-function createUMLAgent(diagramType: UMLDiagramType, blueprint: Blueprint) {
-  const provider = getProviderFromModel(blueprint.modelName);
-  return new Agent({
-    id: `uml-${diagramType}-generator`,
-    name: `UML ${diagramType} Generator`,
-    instructions: [UML_SYSTEM_PROMPT, UML_INSTRUCTIONS[diagramType]].join(
-      "\n\n",
-    ),
-    model: getModelId(provider, blueprint.modelName),
-  });
-}
-
 async function generateSingleDiagram(
   blueprint: Blueprint,
   diagramType: UMLDiagramType,
   context: string,
 ): Promise<Result<string, UMLGenerationError>> {
-  const agent = createUMLAgent(diagramType, blueprint);
+  const provider = getProviderFromModel(blueprint.modelName);
+  const model = getModel({ provider, modelName: blueprint.modelName });
+
+  const instructions = [UML_SYSTEM_PROMPT, UML_INSTRUCTIONS[diagramType]].join(
+    "\n\n",
+  );
 
   const prompt = `Based on the following architecture and execution context, generate a Mermaid ${UML_DIAGRAM_LABELS[diagramType]}:
 
@@ -95,11 +88,13 @@ ${context}
 Generate the diagram now. Return ONLY the mermaid code block.`;
 
   try {
-    const result = await agent.generate(prompt, {
-      maxSteps: 5,
+    const result = await generateText({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      system: instructions,
     });
 
-    const output = result.text?.trim() ?? "";
+    const output = result.text.trim();
 
     if (!output) {
       return Result.err(

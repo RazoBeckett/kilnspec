@@ -1,4 +1,4 @@
-import { createTool } from "@mastra/core/tools";
+import { tool } from "ai";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -13,31 +13,17 @@ function getFileKey(blueprintId: string, filename: string) {
   return `${SESSION_FILE_PREFIX}:${blueprintId}:${filename}`;
 }
 
-export const createSessionFileSchema = z.object({
-  blueprintId: z.string(),
-  filename: z.string(),
-  content: z.string(),
-  docType: z.enum(DOCUMENT_TYPES).optional(),
-});
-
-export const readSessionFileSchema = z.object({
-  blueprintId: z.string(),
-  filename: z.string(),
-});
-
-export const listSessionFilesSchema = z.object({
-  blueprintId: z.string(),
-});
-
-export const createSessionFileTool = createTool({
-  id: "create-session-file",
+export const createSessionFileTool = tool({
   description:
-    "Create or update a file in the session. Use for persisting PRD, UML diagrams, technical docs, or AI coding prompts.",
-  inputSchema: createSessionFileSchema,
-  outputSchema: z.object({
-    success: z.boolean(),
-    filename: z.string(),
-    message: z.string(),
+    "Create or update a file in the blueprint session. Use for persisting PRD, UML diagrams, technical docs, or AI coding prompts.",
+  parameters: z.object({
+    blueprintId: z.string().describe("The blueprint ID"),
+    filename: z.string().describe("The filename to create or update"),
+    content: z.string().describe("The file content"),
+    docType: z
+      .enum(DOCUMENT_TYPES)
+      .optional()
+      .describe("Document type for database storage"),
   }),
   execute: async ({ blueprintId, filename, content, docType }) => {
     try {
@@ -83,15 +69,11 @@ export const createSessionFileTool = createTool({
   },
 });
 
-export const readSessionFileTool = createTool({
-  id: "read-session-file",
+export const readSessionFileTool = tool({
   description: "Read the content of an existing session file by filename.",
-  inputSchema: readSessionFileSchema,
-  outputSchema: z.object({
-    success: z.boolean(),
-    filename: z.string(),
-    content: z.string().optional(),
-    message: z.string(),
+  parameters: z.object({
+    blueprintId: z.string().describe("The blueprint ID"),
+    filename: z.string().describe("The filename to read"),
   }),
   execute: async ({ blueprintId, filename }) => {
     try {
@@ -141,20 +123,10 @@ export const readSessionFileTool = createTool({
   },
 });
 
-export const listSessionFilesTool = createTool({
-  id: "list-session-files",
-  description: "List all files in the current session directory.",
-  inputSchema: listSessionFilesSchema,
-  outputSchema: z.object({
-    success: z.boolean(),
-    files: z.array(
-      z.object({
-        filename: z.string(),
-        docType: z.string().nullable(),
-        updatedAt: z.string().nullable(),
-      }),
-    ),
-    message: z.string(),
+export const listSessionFilesTool = tool({
+  description: "List all files in the current blueprint session directory.",
+  parameters: z.object({
+    blueprintId: z.string().describe("The blueprint ID"),
   }),
   execute: async ({ blueprintId }) => {
     try {

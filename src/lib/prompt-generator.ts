@@ -1,9 +1,9 @@
-import { Agent } from "@mastra/core/agent";
+import { generateText } from "ai";
 import { Result, TaggedError } from "better-result";
+import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
 import { valkey } from "@/lib/valkey";
-import { getModelId } from "@/mastra/models";
 
 class PromptGenerationError extends TaggedError("PromptGenerationError")<{
   message: string;
@@ -59,25 +59,18 @@ function getPromptContextKey(blueprintId: string) {
   return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
 }
 
-function createPromptAgent(promptTarget: PromptTarget, blueprint: Blueprint) {
-  const provider = getProviderFromModel(blueprint.modelName);
-  return new Agent({
-    id: `prompt-generator-${promptTarget}`,
-    name: `Prompt Generator ${promptTarget}`,
-    instructions: [
-      PROMPT_SYSTEM_PROMPT,
-      PROMPT_INSTRUCTIONS[promptTarget],
-    ].join("\n\n"),
-    model: getModelId(provider, blueprint.modelName),
-  });
-}
-
 async function generateSinglePrompt(
   blueprint: Blueprint,
   promptTarget: PromptTarget,
   context: string,
 ): Promise<Result<string, PromptGenerationError>> {
-  const agent = createPromptAgent(promptTarget, blueprint);
+  const provider = getProviderFromModel(blueprint.modelName);
+  const model = getModel({ provider, modelName: blueprint.modelName });
+
+  const instructions = [
+    PROMPT_SYSTEM_PROMPT,
+    PROMPT_INSTRUCTIONS[promptTarget],
+  ].join("\n\n");
 
   const prompt = `Based on the complete project context below, generate the ${PROMPT_LABELS[promptTarget]}:
 
@@ -86,11 +79,13 @@ ${context}
 Generate the ${PROMPT_LABELS[promptTarget]} now. Return the complete prompt content with no preamble.`;
 
   try {
-    const result = await agent.generate(prompt, {
-      maxSteps: 5,
+    const result = await generateText({
+      model,
+      messages: [{ role: "user", content: prompt }],
+      system: instructions,
     });
 
-    const output = result.text?.trim() ?? "";
+    const output = result.text.trim();
 
     if (!output) {
       return Result.err(

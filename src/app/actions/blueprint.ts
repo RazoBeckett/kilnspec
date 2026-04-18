@@ -3,6 +3,12 @@
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {
+  buildBlueprintAiErrorMessage,
+  prepareBlueprintInteraction,
+  resumeBlueprintInteraction,
+  runBlueprintOrchestrator,
+} from "@/agents/compat";
 import { db } from "@/db";
 import { getBlueprintWorkspace, getUserPreferences } from "@/db/queries";
 import { agentRuns, blueprints, messages, userPreferences } from "@/db/schema";
@@ -13,12 +19,6 @@ import {
 } from "@/lib/blueprint";
 import { deriveBlueprintTitle } from "@/lib/blueprint-engine";
 import { requireSession } from "@/lib/session";
-import {
-  buildBlueprintAiErrorMessage,
-  prepareBlueprintInteraction,
-  resumeBlueprintInteraction,
-  runBlueprintOrchestrator,
-} from "@/mastra";
 
 function normalizeField(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value.trim() : "";
