@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ContextManager } from "@/lib/context-manager";
 import { INJECTION_RULES } from "@/lib/context-manager";
 import { getModel, type ModelConfig } from "../model";
+import { SCHEMA_COMPLIANCE_RULES } from "./schema-compliance";
 
 export const feasibilitySchema = z.object({
   agent: z.literal("feasibility_analyst"),
@@ -109,6 +110,7 @@ Default assumptions when information is missing:
 
 OUTPUT FORMAT
 Return a single valid JSON object every time the Master messages you. No prose, no markdown, no explanation outside the JSON.
+${SCHEMA_COMPLIANCE_RULES}
 
 {
   "agent": "feasibility_analyst",
