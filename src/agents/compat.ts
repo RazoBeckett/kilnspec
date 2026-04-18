@@ -9,7 +9,7 @@ import type {
 import type { ProviderId } from "./model";
 import { runBlueprintOrchestrator as runNewOrchestrator } from "./orchestrator";
 import { generatePRD } from "./prd-generator";
-import type { SpecialistResult } from "./types";
+import type { SpecialistId, SpecialistResult } from "./types";
 
 export interface WorkflowStep {
   agentIndex: number;
@@ -68,6 +68,24 @@ function getCompletedAgentIndices(agentRuns: AgentRun[]): Set<number> {
       .filter((run) => run.status === "complete")
       .map((run) => run.agentIndex),
   );
+}
+
+const AGENT_INDEX_TO_SPECIALIST: Record<number, SpecialistId> = {
+  1: "feasibility",
+  2: "architecture",
+  3: "risk",
+  4: "execution",
+};
+
+function getCompletedSpecialistIds(agentRuns: AgentRun[]): Set<SpecialistId> {
+  const ids = new Set<SpecialistId>();
+  for (const run of agentRuns) {
+    if (run.status === "complete") {
+      const specialistId = AGENT_INDEX_TO_SPECIALIST[run.agentIndex];
+      if (specialistId) ids.add(specialistId);
+    }
+  }
+  return ids;
 }
 
 function resultsToWorkflowStep(
@@ -275,6 +293,7 @@ export async function runBlueprintOrchestrator({
       role: m.role,
       content: m.content,
     })),
+    completedSpecialists: getCompletedSpecialistIds(agentRuns),
   });
 
   if (!result.ok) {

@@ -474,12 +474,14 @@ export async function runBlueprintOrchestrator({
   provider: _provider,
   modelName: _modelName,
   seedMessages,
+  completedSpecialists = new Set(),
 }: {
   blueprintId: string;
   userInput: string;
   provider: ProviderId;
   modelName: string;
   seedMessages: Array<{ role: string; content: string }>;
+  completedSpecialists?: Set<SpecialistId>;
 }): Promise<{
   ok: boolean;
   results?: SpecialistResult[];
@@ -501,7 +503,7 @@ export async function runBlueprintOrchestrator({
     const result = await blueprintGraph.invoke({
       blueprintId,
       messages,
-      completedSpecialists: new Set(),
+      completedSpecialists,
       pendingSpecialists: [],
       currentStep: 0,
       specialistResults: [],
