@@ -24,7 +24,10 @@ import type {
 import {
   AGENTS,
   type AgentStatus,
+  type ChoiceCardSpec,
   type ConfirmCardSpec,
+  type FormCardSpec,
+  type UiComponentSpec,
   type UiSpec,
 } from "@/lib/blueprint";
 import {
@@ -46,13 +49,14 @@ interface BlueprintWorkspaceProps {
 }
 
 function deriveAgentStatuses(
-  messages: WorkspaceMessage[],
   runs: AgentRun[],
-  pendingAgentIndex: number | null,
+  pendingAgentIndices: number[],
 ): Record<number, AgentStatus> {
   return Object.fromEntries(
     AGENTS.map((agent) => {
-      if (pendingAgentIndex === agent.index) return [agent.index, "running"];
+      if (pendingAgentIndices.includes(agent.index)) {
+        return [agent.index, "running"];
+      }
 
       const agentRuns = runs.filter((run) => run.agentIndex === agent.index);
       if (!agentRuns.length) return [agent.index, "idle"];
@@ -60,25 +64,7 @@ function deriveAgentStatuses(
       const latestRun = agentRuns[agentRuns.length - 1];
       if (latestRun.status === "failed") return [agent.index, "failed"];
       if (latestRun.status === "running") return [agent.index, "running"];
-
-      const latestAssistantMessage = [...messages]
-        .reverse()
-        .find(
-          (message) =>
-            message.role === "assistant" &&
-            message.agentIndex === agent.index &&
-            message.uiSpec,
-        );
-      const latestUserMessage = [...messages]
-        .reverse()
-        .find((m) => m.role === "user");
-      const awaitingInput =
-        latestAssistantMessage &&
-        (!latestUserMessage ||
-          new Date(latestAssistantMessage.createdAt).getTime() >
-            new Date(latestUserMessage.createdAt).getTime());
-
-      return [agent.index, awaitingInput ? "needs-input" : "complete"];
+      return [agent.index, "idle"];
     }),
   );
 }
@@ -95,26 +81,134 @@ function formatRoleLabel(
   return role === "assistant" ? "Orchestrator" : "You";
 }
 
-interface UiSpecRendererProps {
-  spec: UiSpec;
+interface SingleUiSpecRendererProps {
+  spec: UiComponentSpec;
   disabled: boolean;
-  onChoice: (value: string) => void;
-  onForm: (values: Record<string, string>) => void;
+  onChoice: (value: string, spec: ChoiceCardSpec) => void;
+  onForm: (values: Record<string, string>, spec: FormCardSpec) => void;
   onConfirm: (value: boolean, spec: ConfirmCardSpec) => void;
 }
 
-function UiSpecRenderer({
+interface MultiFormCardRendererProps {
+  specs: FormCardSpec[];
+  disabled: boolean;
+  onForm: (values: Record<string, string>, spec: FormCardSpec) => void;
+}
+
+function getMultiFormStateKey(spec: FormCardSpec, index: number) {
+  return spec.props.questionId
+    ? `answer__${spec.props.questionId}`
+    : `answer__question_${index}`;
+}
+
+function MultiFormCardRenderer({
+  specs,
+  disabled,
+  onForm,
+}: MultiFormCardRendererProps) {
+  const [formState, setFormState] = React.useState<Record<string, string>>({});
+  const [lastEditedKey, setLastEditedKey] = React.useState<string | null>(null);
+
+  const targetSubmission = React.useMemo(() => {
+    if (lastEditedKey) {
+      const latestValue = formState[lastEditedKey]?.trim();
+      if (latestValue) {
+        const latestSpecIndex = specs.findIndex(
+          (spec, index) => getMultiFormStateKey(spec, index) === lastEditedKey,
+        );
+
+        if (latestSpecIndex >= 0) {
+          return {
+            spec: specs[latestSpecIndex],
+            value: latestValue,
+          };
+        }
+      }
+    }
+
+    for (const [index, spec] of specs.entries()) {
+      const stateKey = getMultiFormStateKey(spec, index);
+      const value = formState[stateKey]?.trim();
+      if (value) {
+        return {
+          spec,
+          value,
+        };
+      }
+    }
+
+    return null;
+  }, [formState, lastEditedKey, specs]);
+
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!targetSubmission) {
+          return;
+        }
+
+        onForm({ answer: targetSubmission.value }, targetSubmission.spec);
+      }}
+    >
+      <p className="font-mono text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+        Answer any one question and the orchestrator will route it.
+      </p>
+
+      {specs.map((spec, index) => {
+        const stateKey = getMultiFormStateKey(spec, index);
+        const [field] = spec.props.fields;
+
+        return (
+          <label className="grid gap-2" key={spec.props.questionId ?? stateKey}>
+            <span className="font-mono text-sm text-[var(--text-muted)]">
+              {spec.props.question}
+            </span>
+            <input
+              className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-mono text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
+              maxLength={field?.length}
+              onChange={(event) =>
+                setFormState((state) => ({
+                  ...state,
+                  [stateKey]: event.target.value,
+                }))
+              }
+              onInput={() => setLastEditedKey(stateKey)}
+              placeholder={
+                field?.placeholder ??
+                "Answer in plain language, or say 'you decide'."
+              }
+              type={field?.type === "number" ? "number" : "text"}
+              value={formState[stateKey] ?? ""}
+            />
+          </label>
+        );
+      })}
+
+      <button
+        className="mt-2 w-fit border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] px-6 py-2 font-mono text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+        disabled={disabled || !targetSubmission}
+        type="submit"
+      >
+        Send structured answer
+      </button>
+    </form>
+  );
+}
+
+function SingleUiSpecRenderer({
   spec,
   disabled,
   onChoice,
   onForm,
   onConfirm,
-}: UiSpecRendererProps) {
+}: SingleUiSpecRendererProps) {
   const [formState, setFormState] = React.useState<Record<string, string>>({});
 
   if (spec.type === "ChoiceCard") {
     return (
-      <div className="mt-4 grid gap-3">
+      <div className="grid gap-3">
         <p className="font-mono text-sm text-[var(--text-muted)]">
           {spec.props.question}
         </p>
@@ -123,7 +217,7 @@ function UiSpecRenderer({
             className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] px-4 py-3 text-left transition hover:border-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-60"
             disabled={disabled}
             key={option.value}
-            onClick={() => onChoice(option.value)}
+            onClick={() => onChoice(option.value, spec)}
             type="button"
           >
             <div className="flex items-center justify-between gap-4">
@@ -146,10 +240,10 @@ function UiSpecRenderer({
   if (spec.type === "FormCard") {
     return (
       <form
-        className="mt-4 grid gap-3"
+        className="grid gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          onForm(formState);
+          onForm(formState, spec);
         }}
       >
         <p className="font-mono text-sm text-[var(--text-muted)]">
@@ -164,7 +258,10 @@ function UiSpecRenderer({
               className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-mono text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--border-focus)]"
               maxLength={field.length}
               onChange={(event) =>
-                setFormState((s) => ({ ...s, [field.id]: event.target.value }))
+                setFormState((state) => ({
+                  ...state,
+                  [field.id]: event.target.value,
+                }))
               }
               placeholder={field.placeholder}
               required={field.required}
@@ -186,7 +283,7 @@ function UiSpecRenderer({
 
   if (spec.type === "ConfirmCard") {
     return (
-      <div className="mt-4 border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] p-4">
+      <div className="border-2 border-[var(--border-strong)] bg-[var(--bg-inverted)] p-4">
         <p className="font-mono text-sm text-[var(--text-inverted)]">
           {spec.props.message}
         </p>
@@ -214,7 +311,7 @@ function UiSpecRenderer({
 
   if (spec.type === "SummaryCard") {
     return (
-      <div className="mt-4 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4">
+      <div className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4">
         <p className="font-display font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
           {spec.props.title}
         </p>
@@ -240,7 +337,7 @@ function UiSpecRenderer({
   }
 
   return (
-    <div className="mt-4 border-2 border-[var(--border-strong)] border-l-4 border-l-[var(--accent)] bg-[var(--bg-agent-output)] p-4">
+    <div className="border-2 border-[var(--border-strong)] border-l-4 border-l-[var(--accent)] bg-[var(--bg-agent-output)] p-4">
       <p className="font-display text-xs font-bold uppercase tracking-[0.04em] text-[var(--text-muted)]">
         {spec.props.agentName}
       </p>
@@ -251,11 +348,59 @@ function UiSpecRenderer({
   );
 }
 
+interface UiSpecRendererProps {
+  spec: UiSpec;
+  disabled: boolean;
+  onChoice: (value: string, spec: ChoiceCardSpec) => void;
+  onForm: (values: Record<string, string>, spec: FormCardSpec) => void;
+  onConfirm: (value: boolean, spec: ConfirmCardSpec) => void;
+}
+
+function UiSpecRenderer({
+  spec,
+  disabled,
+  onChoice,
+  onForm,
+  onConfirm,
+}: UiSpecRendererProps) {
+  const specs = Array.isArray(spec) ? spec : [spec];
+  const formSpecs = specs.filter(
+    (entry): entry is FormCardSpec => entry.type === "FormCard",
+  );
+
+  if (formSpecs.length > 1 && formSpecs.length === specs.length) {
+    return (
+      <div className="mt-4 grid gap-4">
+        <MultiFormCardRenderer
+          disabled={disabled}
+          onForm={onForm}
+          specs={formSpecs}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4 grid gap-4">
+      {specs.map((entry, index) => (
+        <SingleUiSpecRenderer
+          disabled={disabled}
+          key={`${entry.type}-${index}`}
+          onChoice={onChoice}
+          onConfirm={onConfirm}
+          onForm={onForm}
+          spec={entry}
+        />
+      ))}
+    </div>
+  );
+}
+
 interface WorkspaceBubbleProps {
   message: WorkspaceMessage;
   disabled: boolean;
-  onChoice: (value: string) => void;
-  onForm: (values: Record<string, string>) => void;
+  onChoice: (value: string, spec: ChoiceCardSpec) => void;
+  onForm: (values: Record<string, string>, spec: FormCardSpec) => void;
   onConfirm: (value: boolean, spec: ConfirmCardSpec) => void;
 }
 
@@ -335,9 +480,9 @@ export function BlueprintWorkspace({
     documents[0]?.content ?? "",
   );
   const [isGenerating, setIsGenerating] = React.useState(false);
-  const [pendingAgentIndex, setPendingAgentIndex] = React.useState<
-    number | null
-  >(null);
+  const [pendingAgentIndices, setPendingAgentIndices] = React.useState<
+    number[]
+  >([]);
   const [optimisticMessages, addOptimisticMessage] = React.useOptimistic(
     messages,
     (currentState, nextMessage: WorkspaceMessage) => [
@@ -347,16 +492,10 @@ export function BlueprintWorkspace({
   );
 
   const [isPending, startTransition] = React.useTransition();
-  const completedAgents = new Set(agentRuns.map((run) => run.agentIndex));
-  const canGenerate = completedAgents.size === AGENTS.length;
-  const statuses = deriveAgentStatuses(
-    optimisticMessages,
-    agentRuns,
-    pendingAgentIndex,
-  );
+  const statuses = deriveAgentStatuses(agentRuns, pendingAgentIndices);
 
   const sendMessage = React.useCallback(
-    async (content: string, nextAgentIndex: number | null) => {
+    async (content: string, nextAgentIndices: number[] = []) => {
       const normalizedContent = content.trim();
       if (!normalizedContent) return;
 
@@ -372,7 +511,7 @@ export function BlueprintWorkspace({
         });
       });
       setDraft("");
-      setPendingAgentIndex(nextAgentIndex);
+      setPendingAgentIndices(nextAgentIndices);
 
       startTransition(() => {
         void submitBlueprintMessageAction(blueprint.id, normalizedContent)
@@ -380,7 +519,7 @@ export function BlueprintWorkspace({
           .catch(() =>
             setErrorMessage("Message could not be saved. Try again."),
           )
-          .finally(() => setPendingAgentIndex(null));
+          .finally(() => setPendingAgentIndices([]));
       });
     },
     [addOptimisticMessage, blueprint.id, router],
@@ -418,37 +557,38 @@ export function BlueprintWorkspace({
   }, [blueprint.id, router]);
 
   const handleChoiceForMessage = React.useCallback(
-    (message: WorkspaceMessage) => (value: string) => {
-      const nextAgent = message.agentIndex ? message.agentIndex + 1 : null;
-      void sendMessage(serializeChoiceResponse(value), nextAgent);
+    (_message: WorkspaceMessage) => (value: string, spec: ChoiceCardSpec) => {
+      void sendMessage(
+        serializeChoiceResponse(value, spec),
+        spec.props.affectedAgentIndices ?? [],
+      );
     },
     [sendMessage],
   );
 
   const handleFormForMessage = React.useCallback(
-    (message: WorkspaceMessage) => (values: Record<string, string>) => {
-      const nextAgent = message.agentIndex ? message.agentIndex + 1 : null;
-      void sendMessage(serializeFormResponse(values), nextAgent);
-    },
+    (_message: WorkspaceMessage) =>
+      (values: Record<string, string>, spec: FormCardSpec) => {
+        void sendMessage(
+          serializeFormResponse(values, spec),
+          spec.props.affectedAgentIndices ?? [],
+        );
+      },
     [sendMessage],
   );
 
   const handleConfirmForMessage = React.useCallback(
-    (message: WorkspaceMessage) => (value: boolean, spec: ConfirmCardSpec) => {
+    (_message: WorkspaceMessage) => (value: boolean, spec: ConfirmCardSpec) => {
       const serialized = serializeConfirmResponse(value, spec);
       const shouldGenerate =
         value && spec.props.confirmLabel.toLowerCase().includes("generate prd");
-      const nextAgent = shouldGenerate
-        ? null
-        : message.agentIndex
-          ? message.agentIndex + 1
-          : null;
 
       if (shouldGenerate) {
-        void sendMessage(serialized, null).then(() => generateDocument());
+        void sendMessage(serialized).then(() => generateDocument());
         return;
       }
-      void sendMessage(serialized, nextAgent);
+
+      void sendMessage(serialized);
     },
     [sendMessage, generateDocument],
   );
@@ -467,7 +607,6 @@ export function BlueprintWorkspace({
         orientation="horizontal"
         className="order-1 h-full lg:order-2"
       >
-        {/* Center Panel – Chat */}
         <ResizablePanel
           defaultSize={60}
           minSize={30}
@@ -513,14 +652,19 @@ export function BlueprintWorkspace({
 
             <div className="border-t-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-4">
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void sendMessage(draft, pendingAgentIndex);
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void sendMessage(
+                    draft,
+                    agentRuns.length === 0
+                      ? AGENTS.map((agent) => agent.index)
+                      : [],
+                  );
                 }}
               >
                 <MessageInput
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(event) => setDraft(event.target.value)}
                   isGenerating={isPending || isGenerating}
                   placeholder="Describe the product, answer a follow-up, or refine the scope."
                   submitOnEnter
@@ -539,7 +683,6 @@ export function BlueprintWorkspace({
 
         <ResizableHandle withHandle />
 
-        {/* Right Panel – Document Preview */}
         <ResizablePanel
           defaultSize={40}
           minSize={25}
@@ -578,7 +721,7 @@ export function BlueprintWorkspace({
                       ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--text-inverted)] hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
                       : "border-[var(--border-strong)] bg-transparent text-[var(--text-primary)] hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
                   }`}
-                  disabled={!canGenerate || isGenerating}
+                  disabled={isGenerating}
                   onClick={() => void generateDocument()}
                   type="button"
                 >
@@ -599,8 +742,8 @@ export function BlueprintWorkspace({
                     written.
                   </p>
                   <p className="mt-4 font-mono text-sm leading-7 text-[var(--text-muted)]">
-                    Finish the four specialist passes in the center panel, then
-                    stream PRD generation here.
+                    Resolve the highest-impact questions in the center panel,
+                    then stream PRD generation here.
                   </p>
                 </div>
               </div>

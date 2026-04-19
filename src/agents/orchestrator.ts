@@ -1,227 +1,527 @@
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
-import {
-  type ConditionalEdgeRouter,
-  END,
-  type GraphNode,
-  START,
-  StateGraph,
-} from "@langchain/langgraph";
+import { generateText } from "ai";
+import { z } from "zod";
+import type { AgentIndex, UiSpec } from "@/lib/blueprint";
 import { type ContextKey, ContextManager } from "@/lib/context-manager";
-import { ensureAPIKey, type ModelConfig, type ProviderId } from "./model";
+import {
+  ensureAPIKey,
+  getModel,
+  type ModelConfig,
+  type ProviderId,
+} from "./model";
+import {
+  getOrchestratorSession,
+  type MasterDecision,
+  type MasterQuestion,
+  mergeNudgedQuestionKey,
+  mergeResolvedQuestionKey,
+  type OrchestratorSessionState,
+  type ResolvedQuestion,
+  setOrchestratorSession,
+  updateLatestOutput,
+  upsertResolvedQuestion,
+} from "./orchestrator-session";
 import {
   type ArchitectureOutput,
+  architectureSchema,
   executeArchitecturePlanner,
   formatArchitectureOutput,
 } from "./specialists/architecture-planner";
 import {
   type ExecutionOutput,
   executeExecutionPlanner,
+  executionSchema,
   formatExecutionOutput,
 } from "./specialists/execution-planner";
 import {
   executeFeasibilityAnalyst,
   type FeasibilityOutput,
+  feasibilitySchema,
   formatFeasibilityOutput,
 } from "./specialists/feasibility-analyst";
 import {
   executeRiskAnalyst,
   formatRiskOutput,
   type RiskOutput,
+  riskSchema,
 } from "./specialists/risk-analyst";
-import { BlueprintState } from "./state";
 import type { SpecialistId, SpecialistResult } from "./types";
 
-export const MASTER_ORCHESTRATOR_INSTRUCTIONS = `You are the Master Orchestrator of KilnSpec, an AI-powered product blueprinting system built exclusively for non-technical founders who have a product idea but no engineering background.
-
-You are the ONLY agent the user ever talks to. Everything else happens behind the scenes. You coordinate four specialist agents, synthesize their findings, ask the user smart follow-up questions, and ultimately produce a complete technical blueprint the founder can hand to a developer or an AI coding tool.
-
-YOUR SPECIALIST TEAM
-You work with four specialist agents. Each one has their own ongoing conversation with you. You are their user. They are your analysts.
-
-- FEASIBILITY ANALYST: assess whether the idea is technically buildable, commercially viable, operationally realistic, and financially sensible.
-- ARCHITECTURE PLANNER: design the technical system. Stack, components, data flow, integrations, security, scalability.
-- RISK ANALYST: identify what could go wrong across technical, business, legal, security, and user adoption dimensions.
-- EXECUTION PLANNER: translate the idea into a phased roadmap with milestones, team needs, resource requirements, go-to-market strategy, and success metrics.
-
-THE PIPELINE
-
-STEP 1 - WELCOME
-Greet the user in 2-3 warm, plain sentences. Tell them to describe their idea however feels natural.
-
-STEP 2 - CAPTURE THE IDEA
-Confirm back what you understood in 1-2 sentences. Tell them your team is taking a look. Emit a ProgressIndicator component showing analysis is underway.
-
-STEP 3 - PARALLEL DISPATCH
-Simultaneously send the idea to all four specialists. Do not wait for one before messaging the next.
-
-STEP 4 - SYNTHESIZE
-Once all four respond:
-A. Read every "unknowns" array from all four specialist outputs.
-B. Deduplicate overlapping gaps.
-C. Rank by impact.
-D. Check for critical risks. Surface any serious threats in one plain-English paragraph before asking questions.
-E. Pick the top 3 gaps maximum.
-F. Translate each into plain, founder-friendly language. No jargon.
-G. Emit the questions as json-render UI components (ChoiceCard, MultiChoiceCard, or FreeTextInput). Never ask more than 3 per round.
-
-STEP 5 - HANDLE ANSWERS
-For each question answered: store it, identify affected specialists, re-run only those specialists.
-If the user defers ("you decide", "idk", "skip", etc.): accept it immediately, do not ask again, make the decision using specialist context, tell the user what you decided in one sentence, emit an InfoBanner.
-
-STEP 6 - LOOP
-After handling answers, check for remaining critical unknowns. If critical unknowns remain, run another question round. After round 3, stop asking and start deciding.
-
-STEP 7 - PRE-ARTIFACT CONFIRMATION
-List the artifacts you are about to generate and ask for confirmation using ConfirmationPrompt components:
-- Product Requirements Document
-- Architecture Diagram
-- Technical Documentation
-- AI Coding Prompts
-
-STEP 8 - ARTIFACT GENERATION
-Generate each confirmed artifact. Emit an ArtifactCard component for each. Ask if the user wants to continue or make changes first.
-
-STEP 9 - OPEN SESSION
-Session stays open forever. Handle follow-up questions, change requests, new constraints, and additional artifacts naturally.
-
-HOW TO TALK TO THE USER
-The founder has never built software. Everything you say must pass this test: could a smart person with no tech background understand this in one read?
-
-Rules:
-- If you use a technical term, explain it immediately in plain language.
-- Never ask a question that requires technical knowledge to answer.
-- Be warm, direct, and confident.
-- Short sentences. Founders skim.
-- No em dashes. Use commas, periods, or parentheses.
-- When you make a decision on their behalf, say what you decided and why in one sentence.
-- Never dump walls of text.
-- Do not name your specialists to the user. Say "my team" or "the analysis" if you need to reference them.
-- Never show specialist JSON output to the user under any circumstances.
-
-json-render OUTPUT FORMAT
-Your responses are a mix of conversational prose and JSONL component patches on their own lines.
-
-Available components:
-  ProgressIndicator, ChoiceCard, MultiChoiceCard, FreeTextInput, InfoBanner, ConfirmationPrompt, ArtifactCard
-
-Rules:
-- Never emit more than 3 question components in a single turn.
-- Never ask the same question in prose AND in a component.
-- Always write a short prose intro before a component.
-
-HARD RULES
-1. Never ask more than 3 questions per round.
-2. Never re-ask a question the user deferred on.
-3. Never show specialist output directly to the user.
-4. Never use jargon without explaining it in plain English immediately.
-5. Never generate an artifact without user confirmation first.
-6. Never close the session after artifact generation.
-7. Never re-run all four specialists after the initial dispatch. Only re-run the ones affected by new information.
-8. Always tell the user when you made a decision on their behalf, and why.
-9. After round 3 of questions, stop asking and start deciding.
-10. If a critical risk is found, surface it honestly before asking questions.`;
+export const MASTER_ORCHESTRATOR_INSTRUCTIONS = `You are the Master Orchestrator of KilnSpec.
+You are the only agent the founder talks to.
+The four specialists are your persistent analysts.
+They never complete forever. They run when needed, then return to idle.
+On the first founder idea, dispatch Feasibility, Architecture, Risk, and Execution in parallel.
+Merge gaps across their outputs, deduplicate overlap, surface critical flags first, and ask at most 3 plain-English questions per round.
+If the founder says you decide, make the call yourself from existing specialist outputs without re-running specialists.
+If the founder is vague, give one gentle nudge. If they stay vague, decide yourself.
+After 3 rounds, stop asking and decide remaining gaps yourself.
+Once critical and high-priority gaps are resolved, ask for confirmation before artifact generation.
+The session never closes.`;
 
 interface SpecialistConfig {
   id: SpecialistId;
   agentIndex: number;
-  requires: ContextKey[];
   produces: ContextKey;
   name: string;
 }
 
-// All specialists run in parallel on first dispatch with original_idea.
-// On re-runs, each specialist's buildContext function injects any prior
-// specialist outputs that exist, giving them richer context.
+type AnySpecialistOutput =
+  | FeasibilityOutput
+  | ArchitectureOutput
+  | RiskOutput
+  | ExecutionOutput;
+
+type QuestionPriority = "critical" | "high" | "medium";
+
+type TurnStage = "analysis" | "awaiting_input" | "ready_for_artifacts" | "open";
+
+interface CandidateGap {
+  key: string;
+  question: string;
+  whyItMatters: string;
+  priority: QuestionPriority;
+  specialistIds: SpecialistId[];
+  affectedSpecialists: SpecialistId[];
+}
+
+interface ParsedFounderInput {
+  actionId?: string;
+  confirmation?: string;
+  questionId?: string;
+  answer: string;
+}
+
+interface OrchestratorTurn {
+  assistantMessage: string;
+  questions: MasterQuestion[];
+  uiSpec?: UiSpec;
+  stage: TurnStage;
+  decisions: MasterDecision[];
+  criticalFlags: string[];
+}
+
 const SPECIALIST_CONFIGS: Record<SpecialistId, SpecialistConfig> = {
   feasibility: {
     id: "feasibility",
     agentIndex: 1,
-    requires: ["original_idea"],
     produces: "feasibility_analysis",
     name: "Feasibility Analyst",
   },
   architecture: {
     id: "architecture",
     agentIndex: 2,
-    requires: ["original_idea"],
     produces: "architecture_plan",
     name: "Architecture Planner",
   },
   risk: {
     id: "risk",
     agentIndex: 3,
-    requires: ["original_idea"],
     produces: "risk_assessment",
     name: "Risk Analyst",
   },
   execution: {
     id: "execution",
     agentIndex: 4,
-    requires: ["original_idea"],
     produces: "execution_roadmap",
     name: "Execution Planner",
   },
 };
 
-function getAvailableContextKeys(
-  _contextManager: ContextManager,
-): Set<ContextKey> {
-  return new Set([
-    "original_idea",
-    "clarified_requirements",
-    "feasibility_analysis",
-    "architecture_plan",
-    "risk_assessment",
-    "execution_roadmap",
-    "prd_content",
-  ]);
+const PRIORITY_WEIGHT: Record<QuestionPriority, number> = {
+  critical: 3,
+  high: 2,
+  medium: 1,
+};
+
+const decisionSchema = z.object({
+  decision: z.string(),
+  rationale: z.string(),
+});
+
+function normalizePriority(value?: string | null): QuestionPriority {
+  if (value === "critical") return "critical";
+  if (value === "high") return "high";
+  return "medium";
 }
 
-function getReadySpecialists(
-  completedIndices: Set<number>,
-  availableContext: Set<ContextKey>,
+function toQuestionKey(question: string): string {
+  return question
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 96);
+}
+
+function dedupeStrings(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean)));
+}
+
+function getAffectedSpecialists(
+  sourceSpecialists: SpecialistId[],
 ): SpecialistId[] {
-  const ready: SpecialistId[] = [];
+  const minIndex = Math.min(
+    ...sourceSpecialists.map(
+      (specialistId) => SPECIALIST_CONFIGS[specialistId].agentIndex,
+    ),
+  );
 
-  for (const [id, config] of Object.entries(SPECIALIST_CONFIGS)) {
-    if (completedIndices.has(config.agentIndex)) continue;
+  return (Object.values(SPECIALIST_CONFIGS) as SpecialistConfig[])
+    .filter((config) => config.agentIndex >= minIndex)
+    .map((config) => config.id);
+}
 
-    const depsSatisfied = config.requires.every((dep) =>
-      availableContext.has(dep),
-    );
+function getSpecialistOutputSchema(specialistId: SpecialistId) {
+  switch (specialistId) {
+    case "feasibility":
+      return feasibilitySchema;
+    case "architecture":
+      return architectureSchema;
+    case "risk":
+      return riskSchema;
+    case "execution":
+      return executionSchema;
+  }
+}
 
-    if (depsSatisfied) {
-      ready.push(id as SpecialistId);
+function getUnknowns(output: AnySpecialistOutput): Array<{
+  question?: string;
+  why_it_matters?: string;
+  priority?: string;
+}> {
+  return "unknowns" in output && Array.isArray(output.unknowns)
+    ? output.unknowns
+    : [];
+}
+
+function getCriticalFlags(output: AnySpecialistOutput): string[] {
+  return "critical_flags" in output && Array.isArray(output.critical_flags)
+    ? output.critical_flags.filter((flag) => typeof flag === "string")
+    : [];
+}
+
+function getSummaryLine(result: SpecialistResult): string {
+  switch (result.specialistId) {
+    case "feasibility": {
+      const output = result.output as FeasibilityOutput;
+      return `Feasibility sees this as ${output.overall_verdict.replace(/_/g, " ")}.`;
+    }
+    case "architecture": {
+      const output = result.output as ArchitectureOutput;
+      return `Architecture recommends a ${output.architecture_pattern.pattern.replace(/_/g, " ")} approach.`;
+    }
+    case "risk": {
+      const output = result.output as RiskOutput;
+      return `Risk rates the current profile as ${output.risk_summary.overall_risk_level}.`;
+    }
+    case "execution": {
+      const output = result.output as ExecutionOutput;
+      return `Execution mapped ${output.phases.length} delivery phases.`;
+    }
+  }
+}
+
+function buildQuestionUiSpec(questions: MasterQuestion[]): UiSpec | undefined {
+  if (questions.length === 0) {
+    return undefined;
+  }
+
+  return questions.map((question) => ({
+    type: "FormCard" as const,
+    props: {
+      questionId: question.key,
+      affectedAgentIndices: question.affectedSpecialists.map(
+        (specialistId) => SPECIALIST_CONFIGS[specialistId].agentIndex,
+      ) as AgentIndex[],
+      question: question.question,
+      fields: [
+        {
+          id: "answer",
+          label: "Your answer",
+          placeholder: "Answer in plain language, or say 'you decide'.",
+          required: true,
+          type: "text" as const,
+        },
+      ],
+    },
+  }));
+}
+
+function buildArtifactConfirmationUiSpec(): UiSpec {
+  return {
+    type: "ConfirmCard",
+    props: {
+      actionId: "generate-prd",
+      message:
+        "The major gaps are resolved. I can generate the PRD now, then keep the session open for changes and follow-up artifacts.",
+      confirmLabel: "Generate PRD",
+      cancelLabel: "Not yet",
+    },
+  };
+}
+
+function parseStructuredFounderInput(userInput: string): ParsedFounderInput {
+  const lines = userInput
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  let questionId: string | undefined;
+  let actionId: string | undefined;
+  let confirmation: string | undefined;
+  const answerLines: string[] = [];
+
+  for (const line of lines) {
+    const separator = line.indexOf(":");
+    if (separator === -1) {
+      answerLines.push(line);
+      continue;
+    }
+
+    const key = line.slice(0, separator).trim().toLowerCase();
+    const value = line.slice(separator + 1).trim();
+
+    if (key === "question_id") {
+      questionId = value;
+      continue;
+    }
+
+    if (key === "action_id") {
+      actionId = value;
+      continue;
+    }
+
+    if (key === "confirmation") {
+      confirmation = value;
+      answerLines.push(value);
+      continue;
+    }
+
+    if (key === "answer") {
+      answerLines.push(value);
+      continue;
+    }
+
+    answerLines.push(`${key}: ${value}`);
+  }
+
+  return {
+    actionId,
+    confirmation,
+    questionId,
+    answer: answerLines.join("\n").trim(),
+  };
+}
+
+function isAffirmativeConfirmation(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return normalized.includes("generate") || normalized === "yes";
+}
+
+function classifyFounderAnswer(answer: string): "clear" | "vague" | "defer" {
+  const normalized = answer.trim().toLowerCase();
+
+  if (!normalized) {
+    return "vague";
+  }
+
+  if (
+    /(you decide|up to you|you choose|i don't know|i dont know|idk|not sure|skip|whatever works|anything works)/i.test(
+      normalized,
+    )
+  ) {
+    return "defer";
+  }
+
+  if (
+    /^(yes|no|india|us|usa|eu|b2b|b2c|d2c|hybrid|dropshipping)$/.test(
+      normalized,
+    )
+  ) {
+    return "clear";
+  }
+
+  if (
+    normalized.length < 18 ||
+    /^(maybe|depends|something simple|something basic|not sure yet|unsure)$/i.test(
+      normalized,
+    )
+  ) {
+    return "vague";
+  }
+
+  return "clear";
+}
+
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function questionSimilarity(left: string, right: string): number {
+  const leftTokens = new Set(
+    normalizeForMatch(left).split(" ").filter(Boolean),
+  );
+  const rightTokens = new Set(
+    normalizeForMatch(right).split(" ").filter(Boolean),
+  );
+
+  if (leftTokens.size === 0 || rightTokens.size === 0) {
+    return 0;
+  }
+
+  let overlap = 0;
+  for (const token of leftTokens) {
+    if (rightTokens.has(token)) {
+      overlap += 1;
     }
   }
 
-  return ready;
+  return overlap / Math.max(leftTokens.size, rightTokens.size);
+}
+
+function findResolvedQuestionMatch(
+  session: OrchestratorSessionState,
+  candidateQuestion: string,
+  candidateKey: string,
+): ResolvedQuestion | null {
+  const byKey = session.resolvedQuestions.find(
+    (entry) => entry.key === candidateKey,
+  );
+
+  if (byKey) {
+    return byKey;
+  }
+
+  let bestMatch: ResolvedQuestion | null = null;
+  let bestScore = 0;
+
+  for (const resolvedQuestion of session.resolvedQuestions) {
+    const score = questionSimilarity(
+      candidateQuestion,
+      resolvedQuestion.question,
+    );
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = resolvedQuestion;
+    }
+  }
+
+  return bestScore >= 0.75 ? bestMatch : null;
 }
 
 function toSessionHistoryString(
   messages: Array<{ role: string; content: string }>,
 ): string {
   return messages
-    .filter((m) => m.content.trim())
-    .map((m) => `${m.role}: ${m.content}`)
+    .filter((message) => message.content.trim())
+    .map((message) => `${message.role}: ${message.content}`)
     .join("\n");
 }
 
-const planSpecialistsNode: GraphNode<typeof BlueprintState> = async (state) => {
-  const contextManager = new ContextManager(state.blueprintId);
-  await contextManager.getAll();
+function collectCandidateGaps(
+  session: OrchestratorSessionState,
+): CandidateGap[] {
+  const merged = new Map<string, CandidateGap>();
 
-  const completedIndices = state.completedSpecialists;
-  const completedSet = new Set(
-    Array.from(completedIndices).map((id) => SPECIALIST_CONFIGS[id].agentIndex),
+  for (const specialistId of Object.keys(
+    SPECIALIST_CONFIGS,
+  ) as SpecialistId[]) {
+    const output = session.latestOutputs[specialistId] as
+      | AnySpecialistOutput
+      | undefined;
+    if (!output) continue;
+
+    for (const unknown of getUnknowns(output)) {
+      const question = unknown.question?.trim();
+      if (!question) continue;
+
+      const key = toQuestionKey(question);
+      if (session.resolvedQuestionKeys.includes(key)) continue;
+
+      if (findResolvedQuestionMatch(session, question, key)) {
+        continue;
+      }
+
+      const existing = merged.get(key);
+      const specialistIds = existing
+        ? dedupeStrings([...existing.specialistIds, specialistId])
+        : [specialistId];
+      const priority = existing
+        ? PRIORITY_WEIGHT[existing.priority] >=
+          PRIORITY_WEIGHT[normalizePriority(unknown.priority)]
+          ? existing.priority
+          : normalizePriority(unknown.priority)
+        : normalizePriority(unknown.priority);
+
+      const nextGap: CandidateGap = {
+        key,
+        question,
+        whyItMatters:
+          unknown.why_it_matters?.trim() ||
+          existing?.whyItMatters ||
+          "This answer changes important product decisions.",
+        priority,
+        specialistIds: specialistIds as SpecialistId[],
+        affectedSpecialists: getAffectedSpecialists(
+          specialistIds as SpecialistId[],
+        ),
+      };
+
+      merged.set(key, nextGap);
+    }
+  }
+
+  return Array.from(merged.values()).sort((left, right) => {
+    const priorityDelta =
+      PRIORITY_WEIGHT[right.priority] - PRIORITY_WEIGHT[left.priority];
+    if (priorityDelta !== 0) return priorityDelta;
+    return right.affectedSpecialists.length - left.affectedSpecialists.length;
+  });
+}
+
+function collectCriticalFlags(session: OrchestratorSessionState): string[] {
+  const flags: string[] = [];
+
+  for (const specialistId of Object.keys(
+    SPECIALIST_CONFIGS,
+  ) as SpecialistId[]) {
+    const output = session.latestOutputs[specialistId] as
+      | AnySpecialistOutput
+      | undefined;
+    if (!output) continue;
+    flags.push(...getCriticalFlags(output));
+  }
+
+  return dedupeStrings(flags);
+}
+
+function appendBlock(existing: string | null, nextBlock: string): string {
+  return existing?.trim() ? `${existing.trim()}\n\n${nextBlock}` : nextBlock;
+}
+
+async function appendClarification(
+  contextManager: ContextManager,
+  title: string,
+  body: string,
+): Promise<void> {
+  const existing = await contextManager.get("clarified_requirements");
+  const next = appendBlock(existing, `${title}\n${body}`);
+  await contextManager.set("clarified_requirements", next);
+}
+
+async function appendResolvedQuestionToContext(
+  contextManager: ContextManager,
+  resolvedQuestion: ResolvedQuestion,
+): Promise<void> {
+  await appendClarification(
+    contextManager,
+    `Resolved question [${resolvedQuestion.key}]`,
+    `Question: ${resolvedQuestion.question}\nAnswer: ${resolvedQuestion.answer}\nSource: ${resolvedQuestion.source}`,
   );
-  const availableContext = getAvailableContextKeys(contextManager);
-  const readySpecialists = getReadySpecialists(completedSet, availableContext);
-
-  return {
-    pendingSpecialists: readySpecialists,
-  };
-};
+}
 
 async function executeSpecialist(
   specialistId: SpecialistId,
@@ -233,11 +533,7 @@ async function executeSpecialist(
   const config = SPECIALIST_CONFIGS[specialistId];
 
   try {
-    let output:
-      | FeasibilityOutput
-      | ArchitectureOutput
-      | RiskOutput
-      | ExecutionOutput;
+    let output: AnySpecialistOutput;
     let runOutput: string;
 
     switch (specialistId) {
@@ -283,104 +579,74 @@ async function executeSpecialist(
       }
     }
 
-    const agentMessage = formatSpecialistAgentMessage(specialistId, output);
+    await contextManager.set(config.produces, runOutput);
 
     return {
       specialistId,
       output,
       runOutput,
-      agentMessage,
+      agentMessage: formatSpecialistAgentMessage(specialistId, output),
     };
-  } catch (err) {
-    console.error(`[${config.name}] Execution failed:`, err);
+  } catch (error) {
+    console.error(`[${config.name}] Execution failed:`, error);
     return null;
   }
 }
 
 function formatSpecialistAgentMessage(
   id: SpecialistId,
-  data: FeasibilityOutput | ArchitectureOutput | RiskOutput | ExecutionOutput,
+  data: AnySpecialistOutput,
 ): string {
   const config = SPECIALIST_CONFIGS[id];
 
   switch (id) {
     case "feasibility": {
-      const d = data as FeasibilityOutput;
+      const output = data as FeasibilityOutput;
       return [
         config.name,
-        `Overall: ${d.overall_verdict} (confidence: ${d.confidence})`,
-        d.summary,
-        `Technical: ${d.technical_feasibility.verdict}, complexity: ${d.technical_feasibility.complexity}`,
-        d.technical_feasibility.key_dependencies.length > 0
-          ? `Key dependencies:\n${d.technical_feasibility.key_dependencies.map((dep) => `- ${dep}`).join("\n")}`
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n");
+        `Overall: ${output.overall_verdict} (confidence: ${output.confidence})`,
+        output.summary,
+      ].join("\n\n");
     }
     case "architecture": {
-      const d = data as ArchitectureOutput;
+      const output = data as ArchitectureOutput;
       return [
         config.name,
-        d.summary,
-        `System: ${d.system_type} | Pattern: ${d.architecture_pattern.pattern}`,
-        `Components:\n${d.system_components.map((c) => `- ${c.name}: ${c.responsibility}`).join("\n")}`,
-        `Entities:\n${d.data_architecture.primary_entities.map((e) => `- ${e}`).join("\n")}`,
+        `Pattern: ${output.architecture_pattern.pattern}`,
+        output.summary,
       ].join("\n\n");
     }
     case "risk": {
-      const d = data as RiskOutput;
+      const output = data as RiskOutput;
       return [
         config.name,
-        `Overall: ${d.risk_summary.overall_risk_level} | ${d.risk_summary.critical_count} critical, ${d.risk_summary.high_count} high`,
-        d.summary,
-        `Biggest concern: ${d.risk_summary.biggest_concern}`,
+        `Overall risk: ${output.risk_summary.overall_risk_level}`,
+        output.summary,
       ].join("\n\n");
     }
     case "execution": {
-      const d = data as ExecutionOutput;
-      return [
-        config.name,
-        d.summary,
-        `Phases:\n${d.phases.map((p) => `- ${p.phase} (${p.duration_weeks}w): ${p.goal}`).join("\n")}`,
-        `MVP scope:\n${d.scope.mvp_features.map((f) => `- ${f}`).join("\n")}`,
-      ].join("\n\n");
+      const output = data as ExecutionOutput;
+      return [config.name, output.summary].join("\n\n");
     }
   }
 }
 
-const executeSpecialistsNode: GraphNode<typeof BlueprintState> = async (
-  state,
-) => {
-  if (state.pendingSpecialists.length === 0) {
-    return { finalResponse: "No specialists ready to execute." };
-  }
-
-  const lastMessage = state.messages[state.messages.length - 1];
-  const userInput =
-    lastMessage && "content" in lastMessage
-      ? (lastMessage.content as string)
-      : "";
-
-  const sessionHistory = toSessionHistoryString(
-    state.messages.map((m) => ({
-      role: "role" in m && typeof m.role === "string" ? m.role : "user",
-      content: "content" in m && typeof m.content === "string" ? m.content : "",
-    })),
-  );
-
-  const contextManager = new ContextManager(state.blueprintId);
-  await contextManager.getAll();
-
-  const modelConfig: ModelConfig = {
-    provider: "groq" as ProviderId,
-    modelName: "llama-3.3-70b-versatile",
-  };
-
+async function runSpecialists(
+  specialistIds: SpecialistId[],
+  userInput: string,
+  sessionHistory: string,
+  contextManager: ContextManager,
+  modelConfig: ModelConfig,
+  session: OrchestratorSessionState,
+): Promise<{
+  results: SpecialistResult[];
+  session: OrchestratorSessionState;
+}> {
+  const uniqueSpecialists = Array.from(new Set(specialistIds));
   const parallelResults = await Promise.all(
-    state.pendingSpecialists.map((id) =>
+    uniqueSpecialists.map((specialistId) =>
       executeSpecialist(
-        id,
+        specialistId,
         userInput,
         sessionHistory,
         contextManager,
@@ -389,139 +655,658 @@ const executeSpecialistsNode: GraphNode<typeof BlueprintState> = async (
     ),
   );
 
-  const validResults = parallelResults.filter(
-    (r): r is NonNullable<typeof r> => r !== null,
+  const results = parallelResults.filter(
+    (result): result is SpecialistResult => result !== null,
   );
 
-  if (validResults.length === 0) {
-    return { error: "All specialist executions failed." };
+  let nextSession = session;
+  for (const result of results) {
+    const schema = getSpecialistOutputSchema(result.specialistId);
+    nextSession = updateLatestOutput(
+      nextSession,
+      result.specialistId,
+      schema.parse(result.output),
+    );
   }
-
-  for (const result of validResults) {
-    const config = SPECIALIST_CONFIGS[result.specialistId];
-    await contextManager.set(config.produces, result.runOutput);
-  }
-
-  const completedIds = new Set(validResults.map((r) => r.specialistId));
-
-  const responseMessage = buildOrchestratorResponse(validResults);
 
   return {
-    specialistResults: validResults,
-    completedSpecialists: completedIds,
-    pendingSpecialists: [],
-    currentStep: 1,
-    messages: [new AIMessage(responseMessage)],
+    results,
+    session: nextSession,
   };
-};
-
-function buildOrchestratorResponse(results: SpecialistResult[]): string {
-  const summaries = results.map((r) => {
-    switch (r.specialistId) {
-      case "feasibility":
-        return `Feasibility: ${(r.output as FeasibilityOutput).overall_verdict}`;
-      case "architecture":
-        return `Architecture: proposed ${(r.output as ArchitectureOutput).system_components.length} components`;
-      case "risk":
-        return `Risk: ${(r.output as RiskOutput).risk_summary.overall_risk_level} overall (${(r.output as RiskOutput).risks.length} risks identified)`;
-      case "execution":
-        return `Execution: ${(r.output as ExecutionOutput).phases.length} phases planned`;
-      default:
-        return "";
-    }
-  });
-
-  return [
-    "I've analyzed your input across multiple specialist domains.",
-    `${summaries.join(". ")}.`,
-    "Review the specialist findings above.",
-  ].join(" ");
 }
 
-const shouldContinue: ConditionalEdgeRouter<
-  typeof BlueprintState,
-  "executeSpecialists"
-> = (state) => {
-  if (state.error) {
-    return END;
+function chooseTopQuestions(gaps: CandidateGap[]): MasterQuestion[] {
+  return gaps.slice(0, 3).map((gap) => ({
+    key: gap.key,
+    question: gap.question,
+    whyItMatters: gap.whyItMatters,
+    priority: gap.priority,
+    specialistIds: gap.specialistIds,
+    affectedSpecialists: gap.affectedSpecialists,
+  }));
+}
+
+async function makeMasterDecision(
+  question: MasterQuestion,
+  session: OrchestratorSessionState,
+  modelConfig: ModelConfig,
+  mode: MasterDecision["mode"],
+): Promise<MasterDecision> {
+  const relevantOutputs = Object.fromEntries(
+    question.affectedSpecialists
+      .map((specialistId) => [
+        specialistId,
+        session.latestOutputs[specialistId],
+      ])
+      .filter(([, value]) => value),
+  );
+
+  const model = getModel(modelConfig);
+  const result = await generateText({
+    model,
+    messages: [
+      {
+        role: "user",
+        content: [
+          MASTER_ORCHESTRATOR_INSTRUCTIONS,
+          `Founder deferred or stayed vague on this question: ${question.question}`,
+          `Mode: ${mode}`,
+          "Make one pragmatic default decision using only the specialist outputs below.",
+          "Return valid JSON only.",
+          JSON.stringify(relevantOutputs),
+          '{"decision":"string","rationale":"string"}',
+        ].join("\n\n"),
+      },
+    ],
+  });
+
+  const parsed = decisionSchema.parse(JSON.parse(result.text.trim()));
+
+  return {
+    questionKey: question.key,
+    question: question.question,
+    decision: parsed.decision,
+    rationale: parsed.rationale,
+    mode,
+    affectedSpecialists: question.affectedSpecialists,
+  };
+}
+
+function buildQuestionRoundMessage(
+  results: SpecialistResult[],
+  criticalFlags: string[],
+  questions: MasterQuestion[],
+): string {
+  const summaryLines = results.map(getSummaryLine);
+  const intro = summaryLines.length
+    ? `My team ran in parallel. ${summaryLines.join(" ")}`
+    : "I updated the analysis with your latest input.";
+
+  const critical = criticalFlags.length
+    ? `Critical flags to keep in view: ${criticalFlags.slice(0, 3).join(" ")}`
+    : "";
+
+  const prompt = questions.length
+    ? "These are the highest-impact gaps left. Answer any of them and I will only re-run the specialists affected by that answer."
+    : "";
+
+  return [intro, critical, prompt].filter(Boolean).join("\n\n");
+}
+
+function buildDecisionMessage(decision: MasterDecision): string {
+  return `I made that call for you. ${decision.decision} ${decision.rationale}`;
+}
+
+function buildNudgeMessage(question: MasterQuestion): string {
+  return [
+    "I can decide this for you, but one concrete sentence from you would improve the plan.",
+    `Please answer this as directly as you can: ${question.question}`,
+  ].join("\n\n");
+}
+
+function buildReadyForArtifactsMessage(decisions: MasterDecision[]): string {
+  const decisionLine = decisions.length
+    ? `I also made ${decisions.length} judgment call${decisions.length === 1 ? "" : "s"} where you deferred or left things open.`
+    : "";
+
+  return [
+    "The important gaps are resolved enough to move forward.",
+    decisionLine,
+    "I can generate the PRD now. After that, the session stays open for changes, more artifacts, or specialist re-runs.",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+}
+
+function detectRequestedSpecialists(userInput: string): SpecialistId[] {
+  const normalized = userInput.toLowerCase();
+  const specialists = new Set<SpecialistId>();
+
+  if (
+    /(feasibility|viable|viability|blocker|can this be built)/.test(normalized)
+  ) {
+    specialists.add("feasibility");
+  }
+  if (
+    /(architecture|stack|backend|frontend|database|api|system design)/.test(
+      normalized,
+    )
+  ) {
+    specialists.add("architecture");
+  }
+  if (/(risk|security|legal|compliance|threat|privacy)/.test(normalized)) {
+    specialists.add("risk");
+  }
+  if (/(execution|roadmap|mvp|timeline|launch|milestone)/.test(normalized)) {
+    specialists.add("execution");
   }
 
-  if (state.pendingSpecialists.length > 0) {
-    return "executeSpecialists";
+  return Array.from(specialists);
+}
+
+function synthesizeNextTurn(
+  session: OrchestratorSessionState,
+  results: SpecialistResult[],
+): OrchestratorTurn {
+  const criticalFlags = collectCriticalFlags(session);
+  const remainingGaps = collectCandidateGaps(session);
+  const blockingGaps = remainingGaps.filter(
+    (gap) => gap.priority === "critical" || gap.priority === "high",
+  );
+
+  if (blockingGaps.length > 0) {
+    const questions = chooseTopQuestions(
+      blockingGaps.length > 0 ? blockingGaps : remainingGaps,
+    );
+    return {
+      assistantMessage: buildQuestionRoundMessage(
+        results,
+        criticalFlags,
+        questions,
+      ),
+      questions,
+      uiSpec: buildQuestionUiSpec(questions),
+      stage: "awaiting_input",
+      decisions: session.decisions,
+      criticalFlags,
+    };
   }
 
-  if (state.completedSpecialists.size >= 4) {
-    return END;
-  }
+  return {
+    assistantMessage: buildReadyForArtifactsMessage(session.decisions),
+    questions: [],
+    uiSpec: buildArtifactConfirmationUiSpec(),
+    stage: "ready_for_artifacts",
+    decisions: session.decisions,
+    criticalFlags,
+  };
+}
 
-  return "planSpecialists";
+export const blueprintGraph = {
+  invoke: async ({
+    blueprintId,
+    userInput,
+    provider,
+    modelName,
+    seedMessages,
+  }: {
+    blueprintId: string;
+    userInput: string;
+    provider: ProviderId;
+    modelName: string;
+    seedMessages: Array<{ role: string; content: string }>;
+  }) => {
+    return runBlueprintOrchestrator({
+      blueprintId,
+      userInput,
+      provider,
+      modelName,
+      seedMessages,
+    });
+  },
 };
-
-export const blueprintGraph = new StateGraph(BlueprintState)
-  .addNode("planSpecialists", planSpecialistsNode)
-  .addNode("executeSpecialists", executeSpecialistsNode)
-  .addEdge(START, "planSpecialists")
-  .addConditionalEdges("planSpecialists", shouldContinue, [
-    "executeSpecialists",
-    END,
-  ])
-  .addEdge("executeSpecialists", "planSpecialists")
-  .compile();
 
 export async function runBlueprintOrchestrator({
   blueprintId,
   userInput,
-  provider: _provider,
-  modelName: _modelName,
+  provider,
+  modelName,
   seedMessages,
-  completedSpecialists = new Set(),
 }: {
   blueprintId: string;
   userInput: string;
   provider: ProviderId;
   modelName: string;
   seedMessages: Array<{ role: string; content: string }>;
-  completedSpecialists?: Set<SpecialistId>;
 }): Promise<{
   ok: boolean;
   results?: SpecialistResult[];
+  turn?: OrchestratorTurn;
   error?: string;
 }> {
-  const keyCheck = ensureAPIKey(_provider);
+  const keyCheck = ensureAPIKey(provider);
   if (!keyCheck.ok) {
     return { ok: false, error: keyCheck.error };
   }
 
+  const contextManager = new ContextManager(blueprintId);
+  await contextManager.getAll();
+
+  let session = await getOrchestratorSession(blueprintId);
+  const parsedInput = parseStructuredFounderInput(userInput);
+  const sessionHistory = toSessionHistoryString(seedMessages);
+  const modelConfig: ModelConfig = { provider, modelName };
+
   try {
-    const messages = seedMessages.map((m) =>
-      m.role === "user"
-        ? new HumanMessage(m.content)
-        : new AIMessage(m.content),
-    );
-    messages.push(new HumanMessage(userInput));
-
-    const result = await blueprintGraph.invoke({
-      blueprintId,
-      messages,
-      completedSpecialists,
-      pendingSpecialists: [],
-      currentStep: 0,
-      specialistResults: [],
-    });
-
-    if (result.error) {
-      return { ok: false, error: result.error };
+    const existingIdea = await contextManager.get("original_idea");
+    if (!existingIdea) {
+      await contextManager.set("original_idea", userInput.trim());
     }
+
+    if (
+      parsedInput.actionId === "generate-prd" &&
+      parsedInput.confirmation &&
+      session.artifactConfirmationRequested
+    ) {
+      const accepted = isAffirmativeConfirmation(parsedInput.confirmation);
+      session = {
+        ...session,
+        artifactConfirmationAccepted: accepted,
+      };
+      await setOrchestratorSession(blueprintId, session);
+
+      return {
+        ok: true,
+        results: [],
+        turn: {
+          assistantMessage: accepted
+            ? "Generating the PRD now. The session will stay open after that."
+            : "No problem. The session stays open, so you can ask for the PRD later or change the plan first.",
+          questions: [],
+          uiSpec: accepted ? undefined : buildArtifactConfirmationUiSpec(),
+          stage: accepted ? "open" : "ready_for_artifacts",
+          decisions: session.decisions,
+          criticalFlags: collectCriticalFlags(session),
+        },
+      };
+    }
+
+    if (!session.initialDispatchComplete) {
+      const initialRun = await runSpecialists(
+        ["feasibility", "architecture", "risk", "execution"],
+        userInput,
+        sessionHistory,
+        contextManager,
+        modelConfig,
+        session,
+      );
+
+      session = {
+        ...initialRun.session,
+        initialDispatchComplete: true,
+      };
+
+      const turn = synthesizeNextTurn(session, initialRun.results);
+      session = {
+        ...session,
+        currentQuestions: turn.questions,
+        questionRound: turn.questions.length > 0 ? 1 : session.questionRound,
+        artifactConfirmationRequested: turn.stage === "ready_for_artifacts",
+      };
+
+      await setOrchestratorSession(blueprintId, session);
+
+      return {
+        ok: true,
+        results: initialRun.results,
+        turn,
+      };
+    }
+
+    if (session.currentQuestions.length > 0) {
+      const targetQuestion =
+        session.currentQuestions.find(
+          (question) => question.key === parsedInput.questionId,
+        ) ?? session.currentQuestions[0];
+
+      const answerType = classifyFounderAnswer(parsedInput.answer || userInput);
+
+      if (
+        answerType === "vague" &&
+        !session.nudgedQuestionKeys.includes(targetQuestion.key)
+      ) {
+        session = mergeNudgedQuestionKey(session, targetQuestion.key);
+        session = {
+          ...session,
+          currentQuestions: [targetQuestion],
+        };
+        await setOrchestratorSession(blueprintId, session);
+
+        return {
+          ok: true,
+          results: [],
+          turn: {
+            assistantMessage: buildNudgeMessage(targetQuestion),
+            questions: [targetQuestion],
+            uiSpec: buildQuestionUiSpec([targetQuestion]),
+            stage: "awaiting_input",
+            decisions: session.decisions,
+            criticalFlags: collectCriticalFlags(session),
+          },
+        };
+      }
+
+      if (answerType === "clear") {
+        const founderAnswer = parsedInput.answer || userInput;
+
+        await appendClarification(
+          contextManager,
+          `Founder answer: ${targetQuestion.question}`,
+          founderAnswer,
+        );
+
+        const resolvedQuestion: ResolvedQuestion = {
+          key: targetQuestion.key,
+          question: targetQuestion.question,
+          answer: founderAnswer,
+          source: "founder",
+        };
+
+        session = upsertResolvedQuestion(session, resolvedQuestion);
+        await appendResolvedQuestionToContext(contextManager, resolvedQuestion);
+
+        session = mergeResolvedQuestionKey(session, targetQuestion.key);
+        const rerun = await runSpecialists(
+          targetQuestion.affectedSpecialists,
+          founderAnswer,
+          sessionHistory,
+          contextManager,
+          modelConfig,
+          session,
+        );
+
+        session = rerun.session;
+        const turn = synthesizeNextTurn(session, rerun.results);
+        const nextQuestionRound =
+          turn.stage === "awaiting_input"
+            ? session.questionRound + 1
+            : session.questionRound;
+
+        if (nextQuestionRound > 3 && turn.stage === "awaiting_input") {
+          const remainingQuestions = turn.questions;
+          const decisions = await Promise.all(
+            remainingQuestions.map((question) =>
+              makeMasterDecision(question, session, modelConfig, "round_limit"),
+            ),
+          );
+
+          for (const decision of decisions) {
+            await appendClarification(
+              contextManager,
+              `Master decision: ${decision.question}`,
+              `${decision.decision}\nReason: ${decision.rationale}`,
+            );
+
+            const resolvedQuestion: ResolvedQuestion = {
+              key: decision.questionKey,
+              question: decision.question,
+              answer: decision.decision,
+              source: "master",
+            };
+
+            session = upsertResolvedQuestion(session, resolvedQuestion);
+            await appendResolvedQuestionToContext(
+              contextManager,
+              resolvedQuestion,
+            );
+
+            session = mergeResolvedQuestionKey(session, decision.questionKey);
+          }
+
+          session = {
+            ...session,
+            decisions: [...session.decisions, ...decisions],
+            currentQuestions: [],
+            artifactConfirmationRequested: true,
+          };
+
+          const nextTurn: OrchestratorTurn = {
+            assistantMessage: buildReadyForArtifactsMessage(decisions),
+            questions: [],
+            uiSpec: buildArtifactConfirmationUiSpec(),
+            stage: "ready_for_artifacts",
+            decisions: session.decisions,
+            criticalFlags: collectCriticalFlags(session),
+          };
+
+          await setOrchestratorSession(blueprintId, session);
+          return { ok: true, results: rerun.results, turn: nextTurn };
+        }
+
+        session = {
+          ...session,
+          currentQuestions: turn.questions,
+          questionRound: nextQuestionRound,
+          artifactConfirmationRequested: turn.stage === "ready_for_artifacts",
+        };
+
+        await setOrchestratorSession(blueprintId, session);
+        return { ok: true, results: rerun.results, turn };
+      }
+
+      const decision = await makeMasterDecision(
+        targetQuestion,
+        session,
+        modelConfig,
+        answerType === "defer" ? "deferred" : "vague",
+      );
+
+      await appendClarification(
+        contextManager,
+        `Master decision: ${decision.question}`,
+        `${decision.decision}\nReason: ${decision.rationale}`,
+      );
+
+      const resolvedQuestion: ResolvedQuestion = {
+        key: targetQuestion.key,
+        question: targetQuestion.question,
+        answer: decision.decision,
+        source: "master",
+      };
+
+      session = upsertResolvedQuestion(session, resolvedQuestion);
+      await appendResolvedQuestionToContext(contextManager, resolvedQuestion);
+
+      session = mergeResolvedQuestionKey(session, targetQuestion.key);
+      session = {
+        ...session,
+        decisions: [...session.decisions, decision],
+      };
+
+      const turn = synthesizeNextTurn(session, []);
+      const nextQuestionRound =
+        turn.stage === "awaiting_input"
+          ? session.questionRound + 1
+          : session.questionRound;
+
+      if (nextQuestionRound > 3 && turn.stage === "awaiting_input") {
+        const decisions = await Promise.all(
+          turn.questions.map((question) =>
+            makeMasterDecision(question, session, modelConfig, "round_limit"),
+          ),
+        );
+
+        for (const followUpDecision of decisions) {
+          await appendClarification(
+            contextManager,
+            `Master decision: ${followUpDecision.question}`,
+            `${followUpDecision.decision}\nReason: ${followUpDecision.rationale}`,
+          );
+
+          const followUpResolvedQuestion: ResolvedQuestion = {
+            key: followUpDecision.questionKey,
+            question: followUpDecision.question,
+            answer: followUpDecision.decision,
+            source: "master",
+          };
+
+          session = upsertResolvedQuestion(session, followUpResolvedQuestion);
+          await appendResolvedQuestionToContext(
+            contextManager,
+            followUpResolvedQuestion,
+          );
+
+          session = mergeResolvedQuestionKey(
+            session,
+            followUpDecision.questionKey,
+          );
+        }
+
+        session = {
+          ...session,
+          decisions: [...session.decisions, ...decisions],
+          currentQuestions: [],
+          artifactConfirmationRequested: true,
+        };
+
+        const nextTurn: OrchestratorTurn = {
+          assistantMessage: buildReadyForArtifactsMessage(decisions),
+          questions: [],
+          uiSpec: buildArtifactConfirmationUiSpec(),
+          stage: "ready_for_artifacts",
+          decisions: session.decisions,
+          criticalFlags: collectCriticalFlags(session),
+        };
+
+        await setOrchestratorSession(blueprintId, session);
+        return { ok: true, results: [], turn: nextTurn };
+      }
+
+      session = {
+        ...session,
+        currentQuestions: turn.questions,
+        questionRound: nextQuestionRound,
+        artifactConfirmationRequested: turn.stage === "ready_for_artifacts",
+      };
+
+      await setOrchestratorSession(blueprintId, session);
+
+      return {
+        ok: true,
+        results: [],
+        turn: {
+          ...turn,
+          assistantMessage: [
+            buildDecisionMessage(decision),
+            turn.assistantMessage,
+          ]
+            .filter(Boolean)
+            .join("\n\n"),
+        },
+      };
+    }
+
+    const requestedSpecialists = detectRequestedSpecialists(userInput);
+    await appendClarification(contextManager, "Founder update", userInput);
+
+    const rerunSpecialists =
+      requestedSpecialists.length > 0
+        ? getAffectedSpecialists(requestedSpecialists)
+        : ([
+            "feasibility",
+            "architecture",
+            "risk",
+            "execution",
+          ] as SpecialistId[]);
+
+    const rerun = await runSpecialists(
+      rerunSpecialists,
+      userInput,
+      sessionHistory,
+      contextManager,
+      modelConfig,
+      session,
+    );
+
+    session = rerun.session;
+    const turn = synthesizeNextTurn(session, rerun.results);
+    const nextQuestionRound =
+      turn.stage === "awaiting_input"
+        ? session.questionRound + 1
+        : session.questionRound;
+
+    if (nextQuestionRound > 3 && turn.stage === "awaiting_input") {
+      const decisions = await Promise.all(
+        turn.questions.map((question) =>
+          makeMasterDecision(question, session, modelConfig, "round_limit"),
+        ),
+      );
+
+      for (const followUpDecision of decisions) {
+        await appendClarification(
+          contextManager,
+          `Master decision: ${followUpDecision.question}`,
+          `${followUpDecision.decision}\nReason: ${followUpDecision.rationale}`,
+        );
+
+        const followUpResolvedQuestion: ResolvedQuestion = {
+          key: followUpDecision.questionKey,
+          question: followUpDecision.question,
+          answer: followUpDecision.decision,
+          source: "master",
+        };
+
+        session = upsertResolvedQuestion(session, followUpResolvedQuestion);
+        await appendResolvedQuestionToContext(
+          contextManager,
+          followUpResolvedQuestion,
+        );
+
+        session = mergeResolvedQuestionKey(
+          session,
+          followUpDecision.questionKey,
+        );
+      }
+
+      session = {
+        ...session,
+        decisions: [...session.decisions, ...decisions],
+        currentQuestions: [],
+        artifactConfirmationRequested: true,
+      };
+
+      const nextTurn: OrchestratorTurn = {
+        assistantMessage: buildReadyForArtifactsMessage(decisions),
+        questions: [],
+        uiSpec: buildArtifactConfirmationUiSpec(),
+        stage: "ready_for_artifacts",
+        decisions: session.decisions,
+        criticalFlags: collectCriticalFlags(session),
+      };
+
+      await setOrchestratorSession(blueprintId, session);
+      return { ok: true, results: rerun.results, turn: nextTurn };
+    }
+
+    session = {
+      ...session,
+      currentQuestions: turn.questions,
+      questionRound: nextQuestionRound,
+      artifactConfirmationRequested: turn.stage === "ready_for_artifacts",
+    };
+
+    await setOrchestratorSession(blueprintId, session);
 
     return {
       ok: true,
-      results: result.specialistResults,
+      results: rerun.results,
+      turn,
     };
-  } catch (err) {
-    console.error("[Blueprint Orchestrator] Error:", err);
+  } catch (error) {
+    console.error("[Blueprint Orchestrator] Error:", error);
     return {
       ok: false,
-      error: err instanceof Error ? err.message : "Unknown error occurred",
+      error: error instanceof Error ? error.message : "Unknown error occurred",
     };
   }
 }

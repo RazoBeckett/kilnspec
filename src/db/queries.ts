@@ -8,6 +8,20 @@ import {
   userPreferences,
 } from "@/db/schema";
 
+function toErrorDetails(error: unknown) {
+  if (error instanceof Error) {
+    if (error.cause instanceof Error) {
+      return `${error.message} | cause: ${error.cause.message}`;
+    }
+    if (typeof error.cause === "string") {
+      return `${error.message} | cause: ${error.cause}`;
+    }
+    return error.message;
+  }
+
+  return String(error);
+}
+
 export async function getBlueprintHistory(userId: string) {
   return db
     .select()
@@ -40,29 +54,53 @@ export async function getBlueprintWorkspace(
     return null;
   }
 
-  const [workspaceMessages, workspaceAgentRuns, workspaceDocuments] =
-    await Promise.all([
-      db
-        .select()
-        .from(messages)
-        .where(eq(messages.blueprintId, blueprintId))
-        .orderBy(asc(messages.createdAt)),
-      db
-        .select()
-        .from(agentRuns)
-        .where(eq(agentRuns.blueprintId, blueprintId))
-        .orderBy(asc(agentRuns.createdAt)),
-      db
-        .select()
-        .from(documents)
-        .where(eq(documents.blueprintId, blueprintId))
-        .orderBy(desc(documents.updatedAt)),
-    ]);
+  const [
+    workspaceMessagesResult,
+    workspaceAgentRunsResult,
+    workspaceDocumentsResult,
+  ] = await Promise.allSettled([
+    db
+      .select()
+      .from(messages)
+      .where(eq(messages.blueprintId, blueprintId))
+      .orderBy(asc(messages.createdAt)),
+    db
+      .select()
+      .from(agentRuns)
+      .where(eq(agentRuns.blueprintId, blueprintId))
+      .orderBy(asc(agentRuns.createdAt)),
+    db
+      .select()
+      .from(documents)
+      .where(eq(documents.blueprintId, blueprintId))
+      .orderBy(desc(documents.updatedAt)),
+  ]);
+
+  if (workspaceMessagesResult.status === "rejected") {
+    throw workspaceMessagesResult.reason;
+  }
+
+  if (workspaceDocumentsResult.status === "rejected") {
+    throw workspaceDocumentsResult.reason;
+  }
+
+  const workspaceAgentRuns =
+    workspaceAgentRunsResult.status === "fulfilled"
+      ? workspaceAgentRunsResult.value
+      : [];
+
+  if (workspaceAgentRunsResult.status === "rejected") {
+    console.error("[DB] Failed to load agent runs, continuing without them", {
+      blueprintId,
+      userId,
+      error: toErrorDetails(workspaceAgentRunsResult.reason),
+    });
+  }
 
   return {
     blueprint,
-    messages: workspaceMessages,
+    messages: workspaceMessagesResult.value,
     agentRuns: workspaceAgentRuns,
-    documents: workspaceDocuments,
+    documents: workspaceDocumentsResult.value,
   };
 }

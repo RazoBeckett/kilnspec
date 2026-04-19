@@ -1,4 +1,8 @@
-import type { ConfirmCardSpec } from "@/lib/blueprint";
+import type {
+  ChoiceCardSpec,
+  ConfirmCardSpec,
+  FormCardSpec,
+} from "@/lib/blueprint";
 
 function clampSnippet(value: string, maxLength = 220) {
   const normalized = value.replace(/\s+/g, " ").trim();
@@ -37,19 +41,60 @@ export function splitDocumentSections(content: string) {
   ].filter(Boolean);
 }
 
-export function serializeFormResponse(values: Record<string, string>) {
-  return Object.entries(values)
-    .map(([key, value]) => `${key}: ${value}`)
+export function serializeFormResponse(
+  values: Record<string, string>,
+  spec?: FormCardSpec,
+) {
+  const entries = Object.entries(values).map(
+    ([key, value]) => [key, value.trim()] as const,
+  );
+
+  const structuredAnswers = entries
+    .filter(([key, value]) => key.startsWith("answer__") && value.length > 0)
+    .map(([key, value]) => ({
+      questionId: key.slice("answer__".length),
+      answer: value,
+    }))
+    .filter(({ questionId }) => questionId.length > 0);
+
+  if (structuredAnswers.length > 0) {
+    return structuredAnswers
+      .flatMap(({ questionId, answer }) => [
+        `question_id: ${questionId}`,
+        `answer: ${answer}`,
+      ])
+      .join("\n");
+  }
+
+  const nonEmptyEntries = entries.filter(([, value]) => value.length > 0);
+  const lines = [
+    spec?.props.questionId ? `question_id: ${spec.props.questionId}` : "",
+    ...nonEmptyEntries.map(([key, value]) => `${key}: ${value}`),
+  ].filter(Boolean);
+
+  return lines
+    .map((line) => line.trim())
+    .filter(Boolean)
     .join("\n");
 }
 
-export function serializeChoiceResponse(value: string) {
-  return `selection: ${value}`;
+export function serializeChoiceResponse(value: string, spec?: ChoiceCardSpec) {
+  return [
+    spec?.props.questionId ? `question_id: ${spec.props.questionId}` : "",
+    `selection: ${value}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 export function serializeConfirmResponse(
   value: boolean,
   spec: ConfirmCardSpec,
 ) {
-  return `confirmation: ${value ? spec.props.confirmLabel : spec.props.cancelLabel}`;
+  return [
+    spec.props.actionId ? `action_id: ${spec.props.actionId}` : "",
+    `confirmation: ${value ? spec.props.confirmLabel : spec.props.cancelLabel}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

@@ -44,12 +44,7 @@ export const AGENTS = [
 ] as const;
 
 export type AgentIndex = (typeof AGENTS)[number]["index"];
-export type AgentStatus =
-  | "idle"
-  | "running"
-  | "complete"
-  | "needs-input"
-  | "failed";
+export type AgentStatus = "idle" | "running" | "failed";
 
 export interface ChoiceOption {
   label: string;
@@ -60,6 +55,8 @@ export interface ChoiceOption {
 export interface ChoiceCardSpec {
   type: "ChoiceCard";
   props: {
+    questionId?: string;
+    affectedAgentIndices?: AgentIndex[];
     question: string;
     options: ChoiceOption[];
   };
@@ -77,6 +74,8 @@ export interface FormField {
 export interface FormCardSpec {
   type: "FormCard";
   props: {
+    questionId?: string;
+    affectedAgentIndices?: AgentIndex[];
     question: string;
     fields: FormField[];
   };
@@ -85,6 +84,7 @@ export interface FormCardSpec {
 export interface ConfirmCardSpec {
   type: "ConfirmCard";
   props: {
+    actionId?: string;
     message: string;
     confirmLabel: string;
     cancelLabel: string;
@@ -103,17 +103,19 @@ export interface AgentStatusCardSpec {
   type: "AgentStatusCard";
   props: {
     agentName: string;
-    status: "idle" | "running" | "complete" | "needs-input";
+    status: "idle" | "running" | "failed";
     message: string;
   };
 }
 
-export type UiSpec =
+export type UiComponentSpec =
   | ChoiceCardSpec
   | FormCardSpec
   | ConfirmCardSpec
   | SummaryCardSpec
   | AgentStatusCardSpec;
+
+export type UiSpec = UiComponentSpec | UiComponentSpec[];
 
 export function getDefaultModel(
   _provider: ProviderId = DEFAULT_PROVIDER,

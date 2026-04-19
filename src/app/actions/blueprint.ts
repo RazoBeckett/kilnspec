@@ -171,36 +171,47 @@ export async function submitBlueprintMessageAction(
       content: buildBlueprintAiErrorMessage(nextStep.error),
     });
   } else {
-    const existingRuns = refreshedWorkspace.agentRuns.filter(
-      (run) => run.agentIndex === nextStep.step.agentIndex,
-    );
+    const runCountByAgentIndex = refreshedWorkspace.agentRuns.reduce<
+      Record<number, number>
+    >((counts, run) => {
+      counts[run.agentIndex] = (counts[run.agentIndex] ?? 0) + 1;
+      return counts;
+    }, {});
 
-    await db.insert(agentRuns).values({
-      blueprintId,
-      agentIndex: nextStep.step.agentIndex,
-      runNumber: existingRuns.length + 1,
-      inputContext: {
-        latestUserInput: normalizedContent,
-      },
-      output: nextStep.step.runOutput,
-      status: "complete",
+    await db.transaction(async (tx) => {
+      if (nextStep.step.agentRuns.length > 0) {
+        await tx.insert(agentRuns).values(
+          nextStep.step.agentRuns.map((run) => ({
+            blueprintId,
+            agentIndex: run.agentIndex,
+            runNumber: (runCountByAgentIndex[run.agentIndex] ?? 0) + 1,
+            inputContext: {
+              latestUserInput: normalizedContent,
+            },
+            output: run.runOutput,
+            status: run.status,
+          })),
+        );
+      }
+
+      const nextMessages = [
+        ...nextStep.step.agentRuns.map((run) => ({
+          blueprintId,
+          role: "agent_output" as const,
+          content: run.agentMessage,
+          agentIndex: run.agentIndex,
+        })),
+        {
+          blueprintId,
+          role: "assistant" as const,
+          content: nextStep.step.assistantMessage,
+          uiSpec: nextStep.step.uiSpec ?? null,
+          agentIndex: null,
+        },
+      ];
+
+      await tx.insert(messages).values(nextMessages);
     });
-
-    await db.insert(messages).values([
-      {
-        blueprintId,
-        role: "agent_output",
-        content: nextStep.step.agentMessage,
-        agentIndex: nextStep.step.agentIndex,
-      },
-      {
-        blueprintId,
-        role: "assistant",
-        content: nextStep.step.assistantMessage,
-        uiSpec: nextStep.step.uiSpec ?? null,
-        agentIndex: nextStep.step.agentIndex,
-      },
-    ]);
 
     void prepareBlueprintInteraction({
       blueprint: refreshedWorkspace.blueprint,

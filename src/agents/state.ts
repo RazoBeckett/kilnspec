@@ -23,6 +23,7 @@ export const BlueprintState = Annotation.Root({
   }),
 
   pendingSpecialists: Annotation<SpecialistId[]>({
+    reducer: (_left: SpecialistId[], right: SpecialistId[]) => right,
     default: () => [],
   }),
 
@@ -45,10 +46,12 @@ export const BlueprintState = Annotation.Root({
   }),
 
   finalResponse: Annotation<string | undefined>({
+    reducer: (_left: string | undefined, right: string | undefined) => right,
     default: () => undefined,
   }),
 
   error: Annotation<string | undefined>({
+    reducer: (_left: string | undefined, right: string | undefined) => right,
     default: () => undefined,
   }),
 });

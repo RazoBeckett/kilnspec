@@ -28,10 +28,6 @@ function getStatusColor(status: AgentStatus): string {
   switch (status) {
     case "running":
       return "var(--status-running)";
-    case "complete":
-      return "var(--status-complete)";
-    case "needs-input":
-      return "var(--status-needs-input)";
     case "failed":
       return "var(--status-running)";
     default:
