@@ -3,7 +3,7 @@ import { Result, TaggedError } from "better-result";
 import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
-import { valkey } from "@/lib/valkey";
+import { getLatestDocumentsByType } from "@/lib/document-store";
 
 class PromptGenerationError extends TaggedError("PromptGenerationError")<{
   message: string;
@@ -52,12 +52,6 @@ const PROMPT_INSTRUCTIONS: Record<PromptTarget, string> = {
 };
 
 const PROMPT_SYSTEM_PROMPT = `You are KilnSpec's AI coding prompt generator. Generate optimized, context-rich prompts for AI coding tools based on the full session context. Each prompt should encode the complete project context so the developer can paste it directly into their tool and begin building immediately without re-explaining anything.`;
-
-const CONTEXT_KEY_PREFIX = "kilnspec:blueprint:prompts";
-
-function getPromptContextKey(blueprintId: string) {
-  return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
-}
 
 async function generateSinglePrompt(
   blueprint: Blueprint,
@@ -161,12 +155,6 @@ export async function generatePrompts(
           filename: PROMPT_FILENAMES[promptTarget],
           content,
         });
-
-        void valkey.hset(
-          getPromptContextKey(blueprint.id),
-          promptTarget,
-          content,
-        );
       },
       err: (error) => {
         const errorMessage = PromptGenerationError.is(error)
@@ -188,12 +176,18 @@ export async function generatePrompts(
 export async function getStoredPrompts(
   blueprintId: string,
 ): Promise<Partial<Record<PromptTarget, string>>> {
-  const stored = await valkey.hgetall(getPromptContextKey(blueprintId));
+  const stored = await getLatestDocumentsByType(
+    blueprintId,
+    "agent_prompt",
+    Object.values(PROMPT_FILENAMES),
+  );
   const result: Partial<Record<PromptTarget, string>> = {};
 
-  for (const [key, value] of Object.entries(stored)) {
-    if (PROMPT_TARGETS.includes(key as PromptTarget) && value) {
-      result[key as PromptTarget] = value;
+  for (const target of PROMPT_TARGETS) {
+    const filename = PROMPT_FILENAMES[target];
+    const content = stored[filename];
+    if (content) {
+      result[target] = content;
     }
   }
 

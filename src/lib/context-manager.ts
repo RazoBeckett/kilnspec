@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { valkey } from "@/lib/valkey";
+import {
+  clearStateNamespace,
+  getStateEntries,
+  getStateEntry,
+  setStateEntry,
+} from "@/lib/blueprint-state-store";
 
 export const contextKeys = [
   "original_idea",
@@ -107,12 +112,8 @@ export const INJECTION_RULES: Record<
   prompt: [...contextKeys],
 };
 
-const CONTEXT_KEY_PREFIX = "kilnspec:blueprint:context";
 const TOKEN_ESTIMATE_CHARS = 4;
-
-function getContextKey(blueprintId: string) {
-  return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
-}
+const CONTEXT_NAMESPACE = "context";
 
 function estimateTokens(text: string): number {
   return Math.ceil(text.length / TOKEN_ESTIMATE_CHARS);
@@ -132,18 +133,16 @@ export class ContextManager {
       return this.contextCache.get(key) ?? null;
     }
 
-    const value = await valkey.hget(getContextKey(this.blueprintId), key);
+    const value = await getStateEntry(this.blueprintId, CONTEXT_NAMESPACE, key);
     if (value) {
-      this.contextCache.set(key, value);
-      this.totalTokensEstimate += estimateTokens(value);
+      this.setCachedValue(key, value);
     }
     return value;
   }
 
   async set(key: ContextKey, value: string): Promise<void> {
-    await valkey.hset(getContextKey(this.blueprintId), key, value);
-    this.contextCache.set(key, value);
-    this.totalTokensEstimate += estimateTokens(value);
+    await setStateEntry(this.blueprintId, CONTEXT_NAMESPACE, key, value);
+    this.setCachedValue(key, value);
   }
 
   async getMultiple(
@@ -164,17 +163,16 @@ export class ContextManager {
     }
 
     if (uncachedKeys.length > 0) {
-      const values = await valkey.hmget(
-        getContextKey(this.blueprintId),
-        ...uncachedKeys,
+      const storedValues = await getStateEntries(
+        this.blueprintId,
+        CONTEXT_NAMESPACE,
+        uncachedKeys,
       );
-      for (let i = 0; i < uncachedKeys.length; i++) {
-        const key = uncachedKeys[i];
-        const value = values[i];
+      for (const key of uncachedKeys) {
+        const value = storedValues[key];
         if (value) {
           result[key] = value;
-          this.contextCache.set(key, value);
-          this.totalTokensEstimate += estimateTokens(value);
+          this.setCachedValue(key, value);
         }
       }
     }
@@ -183,22 +181,30 @@ export class ContextManager {
   }
 
   async getAll(): Promise<Partial<Record<ContextKey, string>>> {
-    const all = await valkey.hgetall(getContextKey(this.blueprintId));
+    const all = await getStateEntries(this.blueprintId, CONTEXT_NAMESPACE);
     const result: Partial<Record<ContextKey, string>> = {};
     for (const [key, value] of Object.entries(all)) {
       if (contextKeys.includes(key as ContextKey) && value) {
         result[key as ContextKey] = value;
-        this.contextCache.set(key as ContextKey, value);
-        this.totalTokensEstimate += estimateTokens(value);
+        this.setCachedValue(key as ContextKey, value);
       }
     }
     return result;
   }
 
   async clear(): Promise<void> {
-    await valkey.del(getContextKey(this.blueprintId));
+    await clearStateNamespace(this.blueprintId, CONTEXT_NAMESPACE);
     this.contextCache.clear();
     this.totalTokensEstimate = 0;
+  }
+
+  private setCachedValue(key: ContextKey, value: string): void {
+    const previous = this.contextCache.get(key);
+    if (previous) {
+      this.totalTokensEstimate -= estimateTokens(previous);
+    }
+    this.contextCache.set(key, value);
+    this.totalTokensEstimate += estimateTokens(value);
   }
 
   getEstimatedTokens(): number {

@@ -47,7 +47,7 @@ Always use `pnpm` as package manager
 - Framework: NextJS 16
 - MUST REFER: React Query patterns [Reference no: 4]
 - Frontend: React 19 [Reference no: 3]
-- Backend/Database: PostgreSQL & Redis
+- Backend/Database: PostgreSQL
 - Icons: Lucide Animated and Lucide [Reference no: 1, 2]
 All references are present at the end of this file.
 

@@ -3,7 +3,7 @@ import { Result, TaggedError } from "better-result";
 import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
-import { valkey } from "@/lib/valkey";
+import { getLatestDocumentsByType } from "@/lib/document-store";
 
 class UMLGenerationError extends TaggedError("UMLGenerationError")<{
   message: string;
@@ -62,12 +62,6 @@ const UML_INSTRUCTIONS: Record<UMLDiagramType, string> = {
 };
 
 const UML_SYSTEM_PROMPT = `You are KilnSpec's UML diagram generator. Generate precise Mermaid syntax for diagrams based on session context. Return ONLY the mermaid code block - no explanation, no markdown outside the code block. The diagram must be valid Mermaid syntax.`;
-
-const CONTEXT_KEY_PREFIX = "kilnspec:blueprint:uml";
-
-function getUMLContextKey(blueprintId: string) {
-  return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
-}
 
 async function generateSingleDiagram(
   blueprint: Blueprint,
@@ -161,12 +155,6 @@ export async function generateAllUMLDiagrams(
           filename: UML_DIAGRAM_FILENAMES[diagramType],
           mermaidCode,
         });
-
-        void valkey.hset(
-          getUMLContextKey(blueprint.id),
-          diagramType,
-          mermaidCode,
-        );
       },
       err: (error) => {
         results.push({
@@ -185,12 +173,18 @@ export async function generateAllUMLDiagrams(
 export async function getStoredUMLDiagrams(
   blueprintId: string,
 ): Promise<Partial<Record<UMLDiagramType, string>>> {
-  const stored = await valkey.hgetall(getUMLContextKey(blueprintId));
+  const stored = await getLatestDocumentsByType(
+    blueprintId,
+    "uml",
+    Object.values(UML_DIAGRAM_FILENAMES),
+  );
   const result: Partial<Record<UMLDiagramType, string>> = {};
 
-  for (const [key, value] of Object.entries(stored)) {
-    if (UML_DIAGRAM_TYPES.includes(key as UMLDiagramType) && value) {
-      result[key as UMLDiagramType] = value;
+  for (const diagramType of UML_DIAGRAM_TYPES) {
+    const filename = UML_DIAGRAM_FILENAMES[diagramType];
+    const content = stored[filename];
+    if (content) {
+      result[diagramType] = content;
     }
   }
 

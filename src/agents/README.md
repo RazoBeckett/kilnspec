@@ -37,7 +37,7 @@ A transparent, modular multi-agent system for blueprint generation using LangGra
              │
              ▼
 ┌────────────────────────────────────────────────────────┐
-│         Context Manager (Redis/Valkey)                 │
+│         Context Manager (PostgreSQL)                   │
 │  Persistent state across invocations                  │
 └────────────────────────────────────────────────────────┘
 ```
@@ -184,7 +184,7 @@ original_idea (user input)
 - Accumulates results
 
 ### Context Manager (Persistent)
-- Redis/Valkey backed
+- PostgreSQL backed
 - Survives across invocations
 - Stores specialist outputs
 - Provides context injection

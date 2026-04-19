@@ -1,22 +1,26 @@
 import { tool } from "ai";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { documents } from "@/db/schema";
-import { valkey } from "@/lib/valkey";
+import {
+  getLatestDocumentByFilename,
+  upsertDocumentByFilename,
+} from "@/lib/document-store";
 
-const SESSION_FILE_PREFIX = "kilnspec:blueprint:file";
-const DOCUMENT_TYPES = ["prd", "tech_doc", "uml", "agent_prompt"] as const;
+const DOCUMENT_TYPES = [
+  "prd",
+  "tech_doc",
+  "uml",
+  "agent_prompt",
+  "session_file",
+] as const;
 type DocumentType = (typeof DOCUMENT_TYPES)[number];
-
-function getFileKey(blueprintId: string, filename: string) {
-  return `${SESSION_FILE_PREFIX}:${blueprintId}:${filename}`;
-}
 
 export const createSessionFileTool = tool({
   description:
     "Create or update a file in the blueprint session. Use for persisting PRD, UML diagrams, technical docs, or AI coding prompts.",
-  parameters: z.object({
+  inputSchema: z.object({
     blueprintId: z.string().describe("The blueprint ID"),
     filename: z.string().describe("The filename to create or update"),
     content: z.string().describe("The file content"),
@@ -27,31 +31,13 @@ export const createSessionFileTool = tool({
   }),
   execute: async ({ blueprintId, filename, content, docType }) => {
     try {
-      const key = getFileKey(blueprintId, filename);
-      await valkey.set(key, content);
-
-      if (docType) {
-        const existing = await db.query.documents.findFirst({
-          where: and(
-            eq(documents.blueprintId, blueprintId),
-            eq(documents.filename, filename),
-          ),
-        });
-
-        if (existing) {
-          await db
-            .update(documents)
-            .set({ content, updatedAt: new Date() })
-            .where(eq(documents.id, existing.id));
-        } else {
-          await db.insert(documents).values({
-            blueprintId,
-            filename,
-            docType: docType as DocumentType,
-            content,
-          });
-        }
-      }
+      const resolvedDocType: DocumentType = docType ?? "session_file";
+      await upsertDocumentByFilename({
+        blueprintId,
+        filename,
+        docType: resolvedDocType,
+        content,
+      });
 
       return {
         success: true,
@@ -71,30 +57,13 @@ export const createSessionFileTool = tool({
 
 export const readSessionFileTool = tool({
   description: "Read the content of an existing session file by filename.",
-  parameters: z.object({
+  inputSchema: z.object({
     blueprintId: z.string().describe("The blueprint ID"),
     filename: z.string().describe("The filename to read"),
   }),
   execute: async ({ blueprintId, filename }) => {
     try {
-      const key = getFileKey(blueprintId, filename);
-      const content = await valkey.get(key);
-
-      if (content) {
-        return {
-          success: true,
-          filename,
-          content,
-          message: `File ${filename} read successfully.`,
-        };
-      }
-
-      const doc = await db.query.documents.findFirst({
-        where: and(
-          eq(documents.blueprintId, blueprintId),
-          eq(documents.filename, filename),
-        ),
-      });
+      const doc = await getLatestDocumentByFilename(blueprintId, filename);
 
       if (doc) {
         return {
@@ -125,7 +94,7 @@ export const readSessionFileTool = tool({
 
 export const listSessionFilesTool = tool({
   description: "List all files in the current blueprint session directory.",
-  parameters: z.object({
+  inputSchema: z.object({
     blueprintId: z.string().describe("The blueprint ID"),
   }),
   execute: async ({ blueprintId }) => {

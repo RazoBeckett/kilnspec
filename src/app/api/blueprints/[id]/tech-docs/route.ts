@@ -1,7 +1,6 @@
 import { Result, TaggedError } from "better-result";
-import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
-import { documents } from "@/db/schema";
+import { upsertDocumentByFilename } from "@/lib/document-store";
 import { getSessionFromHeaders } from "@/lib/session";
 import {
   generateAllTechDocs,
@@ -152,7 +151,7 @@ export async function POST(
   await Result.tryPromise({
     try: async () => {
       for (const doc of successful) {
-        await db.insert(documents).values({
+        await upsertDocumentByFilename({
           blueprintId: workspace.blueprint.id,
           filename: doc.filename,
           docType: "tech_doc",

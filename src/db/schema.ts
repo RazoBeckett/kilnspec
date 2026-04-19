@@ -6,6 +6,7 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import type { UiSpec } from "@/lib/blueprint";
@@ -84,6 +85,7 @@ export const documentTypes = [
   "tech_doc",
   "uml",
   "agent_prompt",
+  "session_file",
 ] as const;
 
 export type DocumentType = (typeof documentTypes)[number];
@@ -106,7 +108,49 @@ export const documents = pgTable(
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (table) => [index("documents_blueprint_id_idx").on(table.blueprintId)],
+  (table) => [
+    index("documents_blueprint_id_idx").on(table.blueprintId),
+    index("documents_blueprint_filename_idx").on(
+      table.blueprintId,
+      table.filename,
+    ),
+    index("documents_blueprint_doc_type_idx").on(
+      table.blueprintId,
+      table.docType,
+    ),
+  ],
+);
+
+export const blueprintStateEntries = pgTable(
+  "blueprint_state_entries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    blueprintId: uuid("blueprint_id")
+      .notNull()
+      .references(() => blueprints.id, { onDelete: "cascade" }),
+    namespace: text("namespace").notNull(),
+    key: text("key").notNull(),
+    value: text("value").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("blueprint_state_entries_blueprint_id_idx").on(table.blueprintId),
+    index("blueprint_state_entries_lookup_idx").on(
+      table.blueprintId,
+      table.namespace,
+    ),
+    uniqueIndex("blueprint_state_entries_unique_entry_idx").on(
+      table.blueprintId,
+      table.namespace,
+      table.key,
+    ),
+  ],
 );
 
 export const userPreferences = pgTable(
@@ -138,6 +182,7 @@ export const blueprintRelations = relations(blueprints, ({ many, one }) => ({
   messages: many(messages),
   agentRuns: many(agentRuns),
   documents: many(documents),
+  stateEntries: many(blueprintStateEntries),
 }));
 
 export const messageRelations = relations(messages, ({ one }) => ({
@@ -161,6 +206,16 @@ export const documentRelations = relations(documents, ({ one }) => ({
   }),
 }));
 
+export const blueprintStateEntryRelations = relations(
+  blueprintStateEntries,
+  ({ one }) => ({
+    blueprint: one(blueprints, {
+      fields: [blueprintStateEntries.blueprintId],
+      references: [blueprints.id],
+    }),
+  }),
+);
+
 export const userPreferenceRelations = relations(
   userPreferences,
   ({ one }) => ({
@@ -179,4 +234,6 @@ export type AgentRun = typeof agentRuns.$inferSelect;
 export type NewAgentRun = typeof agentRuns.$inferInsert;
 export type BlueprintDocument = typeof documents.$inferSelect;
 export type NewBlueprintDocument = typeof documents.$inferInsert;
+export type BlueprintStateEntry = typeof blueprintStateEntries.$inferSelect;
+export type NewBlueprintStateEntry = typeof blueprintStateEntries.$inferInsert;
 export type UserPreference = typeof userPreferences.$inferSelect;

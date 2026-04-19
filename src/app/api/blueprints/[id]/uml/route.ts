@@ -1,7 +1,6 @@
 import { Result, TaggedError } from "better-result";
-import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
-import { documents } from "@/db/schema";
+import { upsertDocumentByFilename } from "@/lib/document-store";
 import { getSessionFromHeaders } from "@/lib/session";
 import {
   generateAllUMLDiagrams,
@@ -154,7 +153,7 @@ export async function POST(
   await Result.tryPromise({
     try: async () => {
       for (const diagram of successful) {
-        await db.insert(documents).values({
+        await upsertDocumentByFilename({
           blueprintId: workspace.blueprint.id,
           filename: diagram.filename,
           docType: "uml",

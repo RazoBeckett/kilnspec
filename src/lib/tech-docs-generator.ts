@@ -3,7 +3,7 @@ import { Result, TaggedError } from "better-result";
 import { getModel } from "@/agents/model";
 import type { Blueprint } from "@/db/schema";
 import { getProviderFromModel } from "@/lib/blueprint";
-import { valkey } from "@/lib/valkey";
+import { getLatestDocumentsByType } from "@/lib/document-store";
 
 class TechDocsGenerationError extends TaggedError("TechDocsGenerationError")<{
   message: string;
@@ -53,12 +53,6 @@ const TECH_DOC_INSTRUCTIONS: Record<TechDocType, string> = {
 };
 
 const TECH_DOC_SYSTEM_PROMPT = `You are KilnSpec's technical documentation generator. Generate comprehensive, implementation-ready technical documentation based on session context. Write in clear, professional technical writing style. Use markdown formatting with headers, lists, tables, and code blocks as appropriate.`;
-
-const CONTEXT_KEY_PREFIX = "kilnspec:blueprint:techdocs";
-
-function getTechDocsContextKey(blueprintId: string) {
-  return `${CONTEXT_KEY_PREFIX}:${blueprintId}`;
-}
 
 async function generateSingleDoc(
   blueprint: Blueprint,
@@ -149,8 +143,6 @@ export async function generateAllTechDocs(
           filename: TECH_DOC_FILENAMES[docType],
           content,
         });
-
-        void valkey.hset(getTechDocsContextKey(blueprint.id), docType, content);
       },
       err: (error) => {
         const errorMessage = TechDocsGenerationError.is(error)
@@ -172,12 +164,18 @@ export async function generateAllTechDocs(
 export async function getStoredTechDocs(
   blueprintId: string,
 ): Promise<Partial<Record<TechDocType, string>>> {
-  const stored = await valkey.hgetall(getTechDocsContextKey(blueprintId));
+  const stored = await getLatestDocumentsByType(
+    blueprintId,
+    "tech_doc",
+    Object.values(TECH_DOC_FILENAMES),
+  );
   const result: Partial<Record<TechDocType, string>> = {};
 
-  for (const [key, value] of Object.entries(stored)) {
-    if (TECH_DOC_TYPES.includes(key as TechDocType) && value) {
-      result[key as TechDocType] = value;
+  for (const docType of TECH_DOC_TYPES) {
+    const filename = TECH_DOC_FILENAMES[docType];
+    const content = stored[filename];
+    if (content) {
+      result[docType] = content;
     }
   }
 

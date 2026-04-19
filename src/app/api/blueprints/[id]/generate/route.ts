@@ -8,8 +8,9 @@ import {
 } from "@/agents/compat";
 import { db } from "@/db";
 import { getBlueprintWorkspace } from "@/db/queries";
-import { blueprints, documents } from "@/db/schema";
+import { blueprints } from "@/db/schema";
 import { splitDocumentSections } from "@/lib/blueprint-engine";
+import { upsertDocumentByFilename } from "@/lib/document-store";
 import { getSessionFromHeaders } from "@/lib/session";
 
 class UnauthorizedError extends TaggedError("UnauthorizedError")<{
@@ -108,28 +109,16 @@ export async function POST(
 
       const persistenceResult = await Result.tryPromise({
         try: async () => {
-          if (workspace.documents[0]) {
-            await db
-              .update(documents)
-              .set({
-                docType: "prd",
-                content: fullContent.trim(),
-                updatedAt: new Date(),
-              })
-              .where(eq(documents.id, workspace.documents[0].id));
-          } else {
-            await db.insert(documents).values({
-              blueprintId: workspace.blueprint.id,
-              filename: "PRD.md",
-              docType: "prd",
-              content: fullContent.trim(),
-            });
-          }
+          await upsertDocumentByFilename({
+            blueprintId: workspace.blueprint.id,
+            filename: "PRD.md",
+            docType: "prd",
+            content: fullContent.trim(),
+          });
 
           await db
             .update(blueprints)
             .set({
-              status: "completed",
               updatedAt: new Date(),
             })
             .where(

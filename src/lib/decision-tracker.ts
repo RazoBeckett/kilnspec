@@ -1,4 +1,9 @@
-import { valkey } from "@/lib/valkey";
+import {
+  clearStateNamespace,
+  getStateEntries,
+  getStateEntry,
+  setStateEntry,
+} from "@/lib/blueprint-state-store";
 
 export interface TrackedDecision {
   key: string;
@@ -7,11 +12,7 @@ export interface TrackedDecision {
   timestamp: number;
 }
 
-const DECISION_KEY_PREFIX = "kilnspec:blueprint:decisions";
-
-function getDecisionKey(blueprintId: string) {
-  return `${DECISION_KEY_PREFIX}:${blueprintId}`;
-}
+const DECISION_NAMESPACE = "decision";
 
 export interface DecisionChange {
   decision: TrackedDecision;
@@ -32,11 +33,19 @@ export class DecisionTracker {
       return this.decisionsCache.get(key) ?? null;
     }
 
-    const stored = await valkey.hget(getDecisionKey(this.blueprintId), key);
+    const stored = await getStateEntry(
+      this.blueprintId,
+      DECISION_NAMESPACE,
+      key,
+    );
     if (stored) {
-      const decision = JSON.parse(stored) as TrackedDecision;
-      this.decisionsCache.set(key, decision);
-      return decision;
+      try {
+        const decision = JSON.parse(stored) as TrackedDecision;
+        this.decisionsCache.set(key, decision);
+        return decision;
+      } catch {
+        return null;
+      }
     }
 
     return null;
@@ -54,8 +63,9 @@ export class DecisionTracker {
       timestamp: Date.now(),
     };
 
-    await valkey.hset(
-      getDecisionKey(this.blueprintId),
+    await setStateEntry(
+      this.blueprintId,
+      DECISION_NAMESPACE,
       key,
       JSON.stringify(decision),
     );
@@ -63,13 +73,15 @@ export class DecisionTracker {
   }
 
   async getAllDecisions(): Promise<TrackedDecision[]> {
-    const stored = await valkey.hgetall(getDecisionKey(this.blueprintId));
+    const stored = await getStateEntries(this.blueprintId, DECISION_NAMESPACE);
     const decisions: TrackedDecision[] = [];
 
-    for (const [, value] of Object.entries(stored)) {
-      const decision = JSON.parse(value) as TrackedDecision;
-      decisions.push(decision);
-      this.decisionsCache.set(decision.key, decision);
+    for (const value of Object.values(stored)) {
+      try {
+        const decision = JSON.parse(value) as TrackedDecision;
+        decisions.push(decision);
+        this.decisionsCache.set(decision.key, decision);
+      } catch {}
     }
 
     return decisions;
@@ -103,7 +115,7 @@ export class DecisionTracker {
   }
 
   async clearDecisions(): Promise<void> {
-    await valkey.del(getDecisionKey(this.blueprintId));
+    await clearStateNamespace(this.blueprintId, DECISION_NAMESPACE);
     this.decisionsCache.clear();
   }
 }
