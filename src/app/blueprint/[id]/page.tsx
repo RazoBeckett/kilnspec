@@ -17,7 +17,7 @@ export default async function BlueprintPage({
   }
 
   return (
-    <main className="min-h-[calc(100vh-84px)]">
+    <main className="h-[calc(100vh-3rem)] overflow-hidden">
       <BlueprintWorkspace
         agentRuns={workspace.agentRuns}
         blueprint={workspace.blueprint}
