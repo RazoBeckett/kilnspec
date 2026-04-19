@@ -19,21 +19,15 @@ export default function SignUpPage() {
     setLoading(true);
 
     try {
-      const result = await authClient.signUp.email({
-        name,
-        email,
-        password,
-      });
-
+      const result = await authClient.signUp.email({ name, email, password });
       if (result.error) {
         setError(result.error.message ?? "Sign up failed");
         setLoading(false);
         return;
       }
-
       router.push("/dashboard");
       router.refresh();
-    } catch (_err) {
+    } catch {
       setError("An unexpected error occurred");
       setLoading(false);
     }
@@ -47,38 +41,33 @@ export default function SignUpPage() {
   }
 
   return (
-    <main className="flex min-h-[calc(100vh-56px)] items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md">
-        <div className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-8">
-          <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
+    <main className="flex min-h-[calc(100vh-48px)] items-center justify-center px-6 py-12">
+      <div className="w-full max-w-sm">
+        <div className="border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-8">
+          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--text-muted)]">
             Authentication
-          </p>
-          <h1 className="mt-3 font-[family-name:var(--font-barlow)] text-[2rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
+          </span>
+          <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-3xl font-black uppercase tracking-wide text-[var(--text-primary)]">
             Create account
           </h1>
-          <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-6 text-[var(--text-muted)]">
-            Start generating hardened specifications.
+          <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+            Start generating hardened product specifications.
           </p>
 
-          {error && (
-            <div className="mt-6 border-2 border-[var(--accent)] bg-[var(--bg-primary)] p-4">
-              <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--accent)]">
-                {error}
-              </p>
+          {error ? (
+            <div className="mt-5 border border-red-500/30 bg-red-500/10 px-4 py-3">
+              <p className="text-xs text-red-400">{error}</p>
             </div>
-          )}
+          ) : null}
 
-          <form className="mt-8 flex flex-col gap-6" onSubmit={handleSubmit}>
-            <div className="flex flex-col gap-2">
-              <label
-                className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]"
-                htmlFor="name"
-              >
+          <form className="mt-6 flex flex-col gap-4" onSubmit={handleSubmit}>
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 Name
-              </label>
+              </span>
               <input
                 autoComplete="name"
-                className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                className="border border-[var(--border-subtle)] bg-[var(--bg-base)] px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:outline-none"
                 id="name"
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your name"
@@ -86,18 +75,15 @@ export default function SignUpPage() {
                 type="text"
                 value={name}
               />
-            </div>
+            </label>
 
-            <div className="flex flex-col gap-2">
-              <label
-                className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]"
-                htmlFor="email"
-              >
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 Email
-              </label>
+              </span>
               <input
                 autoComplete="email"
-                className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                className="border border-[var(--border-subtle)] bg-[var(--bg-base)] px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:outline-none"
                 id="email"
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
@@ -105,18 +91,15 @@ export default function SignUpPage() {
                 type="email"
                 value={email}
               />
-            </div>
+            </label>
 
-            <div className="flex flex-col gap-2">
-              <label
-                className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]"
-                htmlFor="password"
-              >
+            <label className="flex flex-col gap-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
                 Password
-              </label>
+              </span>
               <input
                 autoComplete="new-password"
-                className="border-2 border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-3 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--accent)] focus:outline-none"
+                className="border border-[var(--border-subtle)] bg-[var(--bg-base)] px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-[var(--border-focus)] focus:outline-none"
                 id="password"
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -124,34 +107,34 @@ export default function SignUpPage() {
                 type="password"
                 value={password}
               />
-            </div>
+            </label>
 
             <button
-              className="border-2 border-[var(--accent)] bg-[var(--accent)] px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)] disabled:opacity-50"
+              className="mt-1 border border-[var(--accent)] bg-[var(--accent)] px-6 py-2.5 text-xs font-medium uppercase tracking-wider text-white transition hover:opacity-90 disabled:opacity-50"
               disabled={loading}
               type="submit"
             >
-              {loading ? "Creating account..." : "Create account"}
+              {loading ? "Creating account…" : "Create account"}
             </button>
           </form>
 
-          <div className="mt-6 flex items-center gap-4">
+          <div className="mt-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-            <span className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Or
+            <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+              or
             </span>
             <div className="h-px flex-1 bg-[var(--border-subtle)]" />
           </div>
 
           <button
-            className="mt-6 w-full border-2 border-[var(--border-strong)] bg-transparent px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
+            className="mt-4 w-full border border-[var(--border-strong)] bg-transparent px-6 py-2.5 text-xs font-medium uppercase tracking-wider text-[var(--text-primary)] transition hover:border-[var(--border-focus)] hover:text-[var(--accent)]"
             onClick={handleGoogleSignIn}
             type="button"
           >
             Continue with Google
           </button>
 
-          <p className="mt-8 text-center font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
+          <p className="mt-6 text-center text-xs text-[var(--text-muted)]">
             Already have an account?{" "}
             <Link
               className="text-[var(--text-primary)] underline underline-offset-4 hover:text-[var(--accent)]"

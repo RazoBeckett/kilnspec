@@ -1,6 +1,7 @@
 "use client";
 
 import { Provider as JotaiProvider } from "jotai";
+import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/components/auth-provider";
@@ -12,13 +13,15 @@ interface ProvidersProps {
 
 export function Providers({ children }: ProvidersProps) {
   return (
-    <QueryProvider>
-      <JotaiProvider>
-        <AuthProvider>
-          {children}
-          <Toaster closeButton richColors />
-        </AuthProvider>
-      </JotaiProvider>
-    </QueryProvider>
+    <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+      <QueryProvider>
+        <JotaiProvider>
+          <AuthProvider>
+            {children}
+            <Toaster closeButton richColors theme="system" />
+          </AuthProvider>
+        </JotaiProvider>
+      </QueryProvider>
+    </ThemeProvider>
   );
 }

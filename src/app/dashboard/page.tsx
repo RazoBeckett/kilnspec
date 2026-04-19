@@ -11,91 +11,102 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-12 py-12">
-      <section className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Dashboard
+    <main className="mx-auto max-w-6xl px-8 py-12">
+      {/* Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-8">
+        <div>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--text-muted)]">
+            Your workspace
+          </span>
+          <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-4xl font-black uppercase tracking-wide text-[var(--text-primary)]">
+            Blueprints
+          </h1>
+          {preferences ? (
+            <p className="mt-2 text-xs text-[var(--text-muted)]">
+              Default model:{" "}
+              <span className="text-[var(--text-secondary)]">
+                {PROVIDER_LABELS[preferences.defaultProvider as ProviderId]} /{" "}
+                {preferences.defaultModel}
+              </span>
             </p>
-            <h1 className="mt-3 font-[family-name:var(--font-barlow)] text-[2.25rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
-              Blueprint history
-            </h1>
-            <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-              Every session stays private, resumable, and tied to the model you
-              selected at creation time.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <Link
-              className="border-2 border-[var(--border-strong)] bg-transparent px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-primary)] transition hover:bg-[var(--bg-inverted)] hover:text-[var(--text-inverted)]"
-              href="/settings"
-            >
-              Settings
-            </Link>
-            <Link
-              className="border-2 border-[var(--accent)] bg-[var(--accent)] px-6 py-3 font-[family-name:var(--font-ibm-mono)] text-sm font-medium uppercase tracking-[0.06em] text-[var(--text-inverted)] transition hover:border-[var(--accent-hover)] hover:bg-[var(--accent-hover)]"
-              href="/blueprint/new"
-            >
-              New blueprint
-            </Link>
-          </div>
+          ) : null}
         </div>
 
-        <div className="mt-8 border-2 border-[var(--border-subtle)] p-4">
-          <p className="font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
-            Default model:{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {preferences
-                ? `${PROVIDER_LABELS[preferences.defaultProvider as ProviderId]} / ${preferences.defaultModel}`
-                : "OpenAI / gpt-4o"}
-            </span>
-          </p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/settings"
+            className="border border-[var(--border-strong)] px-4 py-2 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)] transition hover:border-[var(--border-focus)] hover:text-[var(--text-primary)]"
+          >
+            Settings
+          </Link>
+          <Link
+            href="/blueprint/new"
+            className="border border-[var(--accent)] bg-[var(--accent)] px-4 py-2 text-xs font-medium uppercase tracking-wider text-white transition hover:opacity-90"
+          >
+            New blueprint
+          </Link>
         </div>
+      </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {history.length === 0 ? (
-            <div className="border-2 border-dashed border-[var(--border-subtle)] p-6">
-              <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                Empty state
-              </p>
-              <h2 className="mt-4 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+      {/* Blueprint grid */}
+      <div className="mt-8">
+        {history.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-6 border border-dashed border-[var(--border-subtle)] py-20 text-center">
+            <div>
+              <p className="font-[family-name:var(--font-barlow)] text-xl font-bold uppercase tracking-wide text-[var(--text-primary)]">
                 No blueprints yet
-              </h2>
-              <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-                Start a session to generate the first PRD and the file list,
-                agent history, and document preview will populate automatically.
+              </p>
+              <p className="mt-2 max-w-xs text-sm leading-6 text-[var(--text-muted)]">
+                Create your first session to start generating product
+                specifications.
               </p>
             </div>
-          ) : (
-            history.map((blueprint) => (
+            <Link
+              href="/blueprint/new"
+              className="border border-[var(--accent)] bg-[var(--accent)] px-6 py-2.5 text-xs font-medium uppercase tracking-wider text-white transition hover:opacity-90"
+            >
+              Start first blueprint
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-px border border-[var(--border-subtle)] bg-[var(--border-subtle)] sm:grid-cols-2 xl:grid-cols-3">
+            {history.map((blueprint) => (
               <Link
-                className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-6 transition hover:border-[var(--accent)]"
-                href={`/blueprint/${blueprint.id}`}
                 key={blueprint.id}
+                href={`/blueprint/${blueprint.id}`}
+                className="group flex flex-col bg-[var(--bg-surface)] p-6 transition hover:bg-[var(--bg-elevated)]"
               >
-                <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-                  {blueprint.status}
-                </p>
-                <h2 className="mt-4 font-[family-name:var(--font-barlow)] text-[1.25rem] font-bold uppercase tracking-[0.04em] text-[var(--text-primary)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="border border-[var(--border-subtle)] px-2 py-0.5 text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                    {blueprint.status}
+                  </span>
+                  <span className="text-[10px] text-[var(--text-muted)]">
+                    {new Intl.DateTimeFormat("en", {
+                      dateStyle: "medium",
+                    }).format(blueprint.updatedAt)}
+                  </span>
+                </div>
+
+                <h2 className="mt-4 font-[family-name:var(--font-barlow)] text-lg font-bold uppercase tracking-wide text-[var(--text-primary)] transition group-hover:text-[var(--accent)]">
                   {blueprint.title ?? "Untitled Blueprint"}
                 </h2>
-                <p className="mt-4 font-[family-name:var(--font-ibm-mono)] text-sm text-[var(--text-muted)]">
+
+                <p className="mt-2 text-xs text-[var(--text-muted)]">
                   {PROVIDER_LABELS[blueprint.modelProvider as ProviderId]} /{" "}
                   {blueprint.modelName}
                 </p>
-                <p className="mt-6 font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                  Updated{" "}
-                  {new Intl.DateTimeFormat("en", {
-                    dateStyle: "medium",
-                  }).format(blueprint.updatedAt)}
-                </p>
+
+                <div className="mt-6 flex items-center gap-1.5">
+                  <span className="h-px flex-1 bg-[var(--border-subtle)] transition group-hover:bg-[var(--accent)]" />
+                  <span className="text-[10px] uppercase tracking-wider text-[var(--text-muted)] transition group-hover:text-[var(--accent)]">
+                    Resume →
+                  </span>
+                </div>
               </Link>
-            ))
-          )}
-        </div>
-      </section>
+            ))}
+          </div>
+        )}
+      </div>
     </main>
   );
 }

@@ -31,12 +31,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={cn("font-sans", geist.variable)}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn("font-sans", geist.variable)}
+    >
       <body className={`${barlow.variable} ${mono.variable}`}>
         <Providers>
-          <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)]">
+          <div className="flex min-h-screen flex-col bg-[var(--bg-primary)] text-[var(--text-primary)]">
             <NavBar />
-            {children}
+            <div className="min-h-0 flex-1">{children}</div>
           </div>
         </Providers>
       </body>

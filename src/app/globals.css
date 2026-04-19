@@ -3,77 +3,118 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ─────────────────────────────────────────────
+   KilnSpec Design System
+   Palette: Pale Sky / Dusty Denim / Deep Lilac /
+            Midnight Violet / Shadow Grey
+   ───────────────────────────────────────────── */
+
 :root {
-  /* KilnSpec Design System */
+  /* Raw palette */
+  --pale-sky: #c9e0eb;
+  --dusty-denim: #7392b5;
+  --deep-lilac: #8350c4;
+  --midnight-violet: #402b47;
+  --shadow-grey: #262423;
 
-  /* Background Colors */
-  --bg-primary: #f5f1e8;
-  --bg-inverted: #111111;
-  --bg-code: #1a1a1a;
-  --bg-document: #ffffff;
-  --bg-agent-output: #f0ede3;
+  /* ── Light mode semantics ── */
+  --bg-base: #eef5f9;
+  --bg-surface: #ffffff;
+  --bg-elevated: #d8eaf3;
+  --bg-panel: #c9e0eb;
 
-  /* Text Colors */
-  --text-primary: #111111;
-  --text-inverted: #f5f1e8;
-  --text-muted: #777777;
-  --text-code: #e8e4db;
+  --text-primary: #1e1a22;
+  --text-secondary: #4a5e72;
+  --text-muted: #7392b5;
+  --text-inverted: #ffffff;
 
-  /* Accent Colors */
-  --accent: #c4390a;
-  --accent-hover: #a32e08;
-  --accent-warm: #e8824a;
+  --accent: #6b3ea8;
+  --accent-hover: #5a2f95;
+  --accent-dim: rgba(107, 62, 168, 0.1);
+  --accent-surface: rgba(107, 62, 168, 0.08);
 
-  /* Border Colors */
-  --border-strong: #111111;
-  --border-subtle: #ccc9be;
-  --border-focus: #c4390a;
+  --border-strong: #a0bcd0;
+  --border-subtle: #cddde9;
+  --border-focus: #8350c4;
 
-  /* Agent Status Colors */
-  --status-idle: #ccc9be;
-  --status-running: #c4390a;
-  --status-complete: #111111;
-  --status-needs-input: #e8824a;
+  --status-idle: #9ab5c8;
+  --status-running: #8350c4;
+  --status-complete: #2e9e66;
+  --status-failed: #c4390a;
 
-  /* Spacing (4px base) */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
-  --space-24: 96px;
-
-  /* Typography Scale */
-  --text-display: clamp(4rem, 8vw, 7rem);
-  --text-headline: 2.25rem;
-  --text-title: 1.25rem;
-  --text-body: 0.875rem;
-  --text-small: 0.75rem;
-  --text-micro: 0.625rem;
-
-  /* shadcn compatibility - mapped to KilnSpec */
-  --background: var(--bg-primary);
+  /* ── shadcn compat ── */
+  --background: var(--bg-base);
   --foreground: var(--text-primary);
-  --card: var(--bg-primary);
+  --card: var(--bg-surface);
   --card-foreground: var(--text-primary);
-  --popover: var(--bg-primary);
+  --popover: var(--bg-surface);
   --popover-foreground: var(--text-primary);
-  --primary: var(--bg-inverted);
+  --primary: var(--accent);
   --primary-foreground: var(--text-inverted);
-  --secondary: var(--bg-primary);
+  --secondary: var(--bg-elevated);
   --secondary-foreground: var(--text-primary);
-  --muted: var(--bg-agent-output);
+  --muted: var(--bg-elevated);
   --muted-foreground: var(--text-muted);
+  --accent-color: var(--accent);
   --accent-foreground: var(--text-inverted);
-  --destructive: var(--accent);
+  --destructive: #c4390a;
   --destructive-foreground: var(--text-inverted);
   --border: var(--border-subtle);
   --input: var(--border-subtle);
   --ring: var(--border-focus);
-  --radius: 0;
+  --radius: 0rem;
+
+  /* assistant-ui compat */
+  --aui-thread-bg: var(--bg-base);
+  --aui-composer-bg: var(--bg-surface);
+}
+
+/* ── Dark mode overrides ── */
+.dark {
+  --bg-base: #1c1a1e;
+  --bg-surface: #242128;
+  --bg-elevated: #2e2138;
+  --bg-panel: #402b47;
+
+  --text-primary: #c9e0eb;
+  --text-secondary: #7392b5;
+  --text-muted: #4a6478;
+  --text-inverted: #1c1a1e;
+
+  --accent: #8350c4;
+  --accent-hover: #9d65e0;
+  --accent-dim: rgba(131, 80, 196, 0.15);
+  --accent-surface: rgba(131, 80, 196, 0.08);
+
+  --border-strong: #4a3555;
+  --border-subtle: #322540;
+  --border-focus: #8350c4;
+
+  --status-idle: #3a2d45;
+  --status-running: #8350c4;
+  --status-complete: #2e9e66;
+  --status-failed: #c4390a;
+
+  /* shadcn compat */
+  --background: var(--bg-base);
+  --foreground: var(--text-primary);
+  --card: var(--bg-surface);
+  --card-foreground: var(--text-primary);
+  --popover: var(--bg-elevated);
+  --popover-foreground: var(--text-primary);
+  --primary: var(--accent);
+  --primary-foreground: var(--text-inverted);
+  --secondary: var(--bg-elevated);
+  --secondary-foreground: var(--text-primary);
+  --muted: var(--bg-elevated);
+  --muted-foreground: var(--text-muted);
+  --accent-color: var(--accent);
+  --accent-foreground: var(--text-inverted);
+  --destructive: #c4390a;
+  --destructive-foreground: var(--text-inverted);
+  --border: var(--border-subtle);
+  --input: var(--border-subtle);
+  --ring: var(--border-focus);
 }
 
 @keyframes typing-dot-bounce {
@@ -89,8 +130,53 @@
   }
 }
 
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @theme inline {
   --animate-typing-dot-bounce: typing-dot-bounce 1s ease-in-out infinite;
+  --animate-message-enter: message-enter 200ms ease-out;
+  --animate-fade-in: fade-in 300ms ease-out;
+  --animate-slide-up: slide-up 400ms ease-out;
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -103,7 +189,7 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
+  --color-accent: var(--accent-color);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
@@ -112,14 +198,12 @@
   --color-ring: var(--ring);
   --font-display: var(--font-barlow);
   --font-mono: var(--font-ibm-mono);
-  --font-sans: var(--font-ibm-mono);
+  --font-sans: var(--font-sans);
   --radius-sm: 0;
   --radius-md: 0;
   --radius-lg: 0;
   --radius-xl: 0;
   --radius-2xl: 0;
-  --radius-3xl: 0;
-  --radius-4xl: 0;
 }
 
 * {
@@ -127,14 +211,18 @@
 }
 
 html {
-  background: var(--bg-primary);
+  height: 100%;
+  background: var(--bg-base);
 }
 
 body {
+  height: 100%;
   min-height: 100vh;
-  background: var(--bg-primary);
+  background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-ibm-mono), "IBM Plex Mono", monospace;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 a,
@@ -143,9 +231,10 @@ input,
 textarea,
 select {
   transition:
-    border-color 160ms ease,
-    color 160ms ease,
-    background-color 160ms ease;
+    border-color 140ms ease,
+    color 140ms ease,
+    background-color 140ms ease,
+    opacity 140ms ease;
 }
 
 input,
@@ -160,52 +249,26 @@ input::placeholder {
 }
 
 ::selection {
-  background: rgba(196, 57, 10, 0.24);
-}
-
-/* Agent status pulse animation */
-@keyframes status-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.4;
-  }
+  background: var(--accent-dim);
+  color: var(--text-primary);
 }
 
 .status-pulse {
-  animation: status-pulse 0.8s ease-in-out infinite;
-}
-
-/* Chat message entry animation */
-@keyframes message-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  animation: status-pulse 1.2s ease-in-out infinite;
 }
 
 .message-enter {
   animation: message-enter 200ms ease-out;
 }
 
-/* PRD section reveal */
-@keyframes section-reveal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+/* ── assistant-ui overrides ── */
+[data-aui-thread-root] {
+  background: var(--bg-base);
 }
 
-.section-reveal {
-  animation: section-reveal 150ms ease-out;
+[data-aui-composer-root] {
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
 }
 
 @layer base {

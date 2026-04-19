@@ -20,20 +20,25 @@ export default async function SettingsPage() {
     : getDefaultModel();
 
   return (
-    <main className="mx-auto w-full max-w-4xl px-12 py-12">
-      {/* Account Settings */}
-      <section className="border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-8">
-        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Account
-        </p>
-        <h1 className="mt-3 font-[family-name:var(--font-barlow)] text-[2.25rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
-          Profile settings
+    <main className="mx-auto max-w-3xl px-8 py-12">
+      <div className="border-b border-[var(--border-subtle)] pb-8">
+        <span className="text-[10px] uppercase tracking-[0.15em] text-[var(--text-muted)]">
+          Configuration
+        </span>
+        <h1 className="mt-2 font-[family-name:var(--font-barlow)] text-4xl font-black uppercase tracking-wide text-[var(--text-primary)]">
+          Settings
         </h1>
-        <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-          Manage your account information.
-        </p>
+      </div>
 
-        <div className="mt-8 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-6">
+      {/* Account */}
+      <section className="mt-8 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-[family-name:var(--font-barlow)] text-lg font-bold uppercase tracking-wide text-[var(--text-primary)]">
+          Account
+        </h2>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          Manage your profile information.
+        </p>
+        <div className="mt-6">
           <AccountSettingsForm
             initialEmail={session.user.email}
             initialName={session.user.name ?? ""}
@@ -42,19 +47,14 @@ export default async function SettingsPage() {
       </section>
 
       {/* Model Preferences */}
-      <section className="mt-8 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-8">
-        <p className="font-[family-name:var(--font-ibm-mono)] text-xs uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Preferences
-        </p>
-        <h2 className="mt-3 font-[family-name:var(--font-barlow)] text-[1.5rem] font-black uppercase tracking-[0.04em] text-[var(--text-primary)]">
+      <section className="mt-4 border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-6">
+        <h2 className="font-[family-name:var(--font-barlow)] text-lg font-bold uppercase tracking-wide text-[var(--text-primary)]">
           Default model
         </h2>
-        <p className="mt-4 max-w-2xl font-[family-name:var(--font-ibm-mono)] text-sm leading-7 text-[var(--text-muted)]">
-          New sessions preload these values so the start flow stays fast and
-          consistent.
+        <p className="mt-1 text-xs leading-5 text-[var(--text-muted)]">
+          New sessions preload these values so the start flow stays fast.
         </p>
-
-        <div className="mt-8 border-2 border-[var(--border-strong)] bg-[var(--bg-primary)] p-6">
+        <div className="mt-6">
           <ProviderModelForm
             action={savePreferencesAction}
             initialModel={model}
