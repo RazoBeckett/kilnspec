@@ -225,25 +225,30 @@ function buildQuestionUiSpec(questions: MasterQuestion[]): UiSpec | undefined {
     return undefined;
   }
 
-  return questions.map((question) => ({
-    type: "FormCard" as const,
+  const affectedAgentIndices = Array.from(
+    new Set(
+      questions.flatMap((question) =>
+        question.affectedSpecialists.map(
+          (specialistId) => SPECIALIST_CONFIGS[specialistId].agentIndex,
+        ),
+      ),
+    ),
+  ) as AgentIndex[];
+
+  return {
+    type: "FormCard",
     props: {
-      questionId: question.key,
-      affectedAgentIndices: question.affectedSpecialists.map(
-        (specialistId) => SPECIALIST_CONFIGS[specialistId].agentIndex,
-      ) as AgentIndex[],
-      question: question.question,
-      fields: [
-        {
-          id: "answer",
-          label: "Your answer",
-          placeholder: "Answer in plain language, or say 'you decide'.",
-          required: true,
-          type: "text" as const,
-        },
-      ],
+      question: "Answer any of these follow-up questions",
+      affectedAgentIndices,
+      fields: questions.map((question) => ({
+        id: `answer__${question.key}`,
+        label: question.question,
+        placeholder: "Answer in plain language, or say 'you decide'.",
+        required: false,
+        type: "text" as const,
+      })),
     },
-  }));
+  };
 }
 
 function buildArtifactConfirmationUiSpec(): UiSpec {

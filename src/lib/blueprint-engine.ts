@@ -58,12 +58,11 @@ export function serializeFormResponse(
     .filter(({ questionId }) => questionId.length > 0);
 
   if (structuredAnswers.length > 0) {
-    return structuredAnswers
-      .flatMap(({ questionId, answer }) => [
-        `question_id: ${questionId}`,
-        `answer: ${answer}`,
-      ])
-      .join("\n");
+    const firstAnswer = structuredAnswers[0];
+    return [
+      `question_id: ${firstAnswer.questionId}`,
+      `answer: ${firstAnswer.answer}`,
+    ].join("\n");
   }
 
   const nonEmptyEntries = entries.filter(([, value]) => value.length > 0);
