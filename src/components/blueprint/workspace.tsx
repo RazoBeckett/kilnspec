@@ -198,7 +198,12 @@ export function BlueprintWorkspace({
           createdAt: new Date(),
         });
       });
-      setPendingAgentIndices(agentIndices);
+      // If no specific agent indices were provided (chat composer runs),
+      // default pending agents to all known agents so the sidebar shows
+      // running states. Preserve existing behavior when agentIndices is provided.
+      setPendingAgentIndices(
+        agentIndices.length ? agentIndices : AGENTS.map((a) => a.index),
+      );
       setIsPending(true);
 
       try {
